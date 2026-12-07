@@ -9,6 +9,13 @@ const paymentMethodSchema = new mongoose.Schema({
   instructions: { type: String, default: "" }
 });
 
+// A place the store delivers to, with a fixed delivery price
+const deliveryLocationSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  price: { type: Number, default: 0 },
+  active: { type: Boolean, default: true }
+});
+
 const settingSchema = new mongoose.Schema({
   storeName: { type: String, default: "Aura collection" },
   storeAddress: { type: String, default: "Bole Medhanialem, Addis Ababa, Ethiopia" },
@@ -16,9 +23,11 @@ const settingSchema = new mongoose.Schema({
     lat: { type: Number, default: 8.9956 },
     lng: { type: Number, default: 38.7891 }
   },
+  // Delivery is priced by the location the customer picks at checkout
+  deliveryLocations: [deliveryLocationSchema],
   // Legacy field kept for backward compatibility
   deliveryRatePerKm: { type: Number, default: 25 },
-  // Tiered delivery fees (4 categories: <5km, 5-10km, 10-15km, >15km)
+  // Tiered delivery fees (no longer used for new orders; kept for the commented-out map delivery) (4 categories: <5km, 5-10km, 10-15km, >15km)
   deliveryTiers: {
     under5: { type: Number, default: 200 },         // < 5 km
     between5and10: { type: Number, default: 350 },  // 5 - 10 km

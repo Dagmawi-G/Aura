@@ -1,6 +1,64 @@
-import foodModel from "../models/foodModel.js";
+import foodModel, { COMPONENT_TYPES, sortComponents } from "../models/foodModel.js";
 import fs from "fs";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary.js";
+
+const OPTION_FIELDS = ["colorOptions", "chocolateOptions", "wineOptions"];
+
+// Options arrive as JSON from the admin form; keep only well-formed entries
+const parseOptions = (raw) => {
+  let list = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch (e) {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((opt) => ({
+      ...(opt?._id ? { _id: String(opt._id) } : {}),
+      name: String(opt?.name || "").trim().slice(0, 60),
+      image: typeof opt?.image === "string" ? opt.image : "",
+      extraPrice: Math.max(0, Number(opt?.extraPrice) || 0),
+      hex: /^#[0-9a-fA-F]{6}$/.test(opt?.hex || "") ? opt.hex.toLowerCase() : "",
+      active: opt?.active !== false && opt?.active !== "false"
+    }))
+    .filter((opt) => opt.name);
+};
+
+// Package contents from the admin form: known gift types, each once, with their option lists
+const parseComponents = (raw) => {
+  let list = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+  if (!Array.isArray(list)) return null;
+  const seen = new Set();
+  const components = [];
+  for (const comp of list) {
+    const type = comp?.type;
+    if (!COMPONENT_TYPES.includes(type) || seen.has(type)) continue;
+    seen.add(type);
+    components.push({
+      type,
+      image: (type === "mug" || type === "mirror") && typeof comp.image === "string" ? comp.image : "",
+      colorOptions: parseOptions(comp.colorOptions),
+      chocolateOptions: parseOptions(comp.chocolateOptions),
+      wineOptions: parseOptions(comp.wineOptions)
+    });
+  }
+  return sortComponents(components);
+};
+
+const optionImages = (food) =>
+  (food.components || [])
+    .flatMap((comp) => [comp.image, ...OPTION_FIELDS.flatMap((field) => (comp[field] || []).map((opt) => opt.image))])
+    .filter(Boolean);
 
 // Add Food / Product Item
 const addFood = async (req, res) => {
@@ -26,6 +84,7 @@ const addFood = async (req, res) => {
       price: Number(req.body.price),
       category: req.body.category || "General",
       image: uploadedImage || req.file.filename,
+      components: parseComponents(req.body.components) || [],
       stickers: stickers
     });
 
@@ -68,6 +127,15 @@ const updateFood = async (req, res) => {
     food.price       = price       ? Number(price) : food.price;
     food.category    = category    || food.category;
     food.stickers    = stickers;
+
+    // Replace the package contents if sent, and clean up photos of options that were removed
+    const oldOptionImages = optionImages(food);
+    const components = req.body.components !== undefined ? parseComponents(req.body.components) : null;
+    if (components) food.components = components;
+    const keptImages = new Set(optionImages(food));
+    for (const img of oldOptionImages) {
+      if (!keptImages.has(img)) await deleteFromCloudinary(img);
+    }
 
     await food.save();
     res.json({ success: true, message: "Item updated successfully", data: food });
@@ -127,6 +195,7 @@ const removeFood = async (req, res) => {
       return res.status(404).json({ success: false, message: "Item not found" });
     }
     await deleteFromCloudinary(food.image);
+    for (const img of optionImages(food)) await deleteFromCloudinary(img);
     await foodModel.findByIdAndDelete(foodId);
     res.json({ success: true, message: "Item removed successfully" });
   } catch (error) {

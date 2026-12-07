@@ -8,6 +8,13 @@ const orderSchema = new mongoose.Schema({
   customerEmail: { type: String, default: "" },
   deliveryType: { type: String, enum: ["Delivery", "Pickup"], default: "Delivery" },
   deliveryAddress: { type: String, default: "" },
+  // Location picked at checkout; its price is the delivery fee
+  deliveryLocation: {
+    id: { type: String, default: "" },
+    name: { type: String, default: "" },
+    price: { type: Number, default: 0 }
+  },
+  // Map-based fields below come from orders placed before delivery locations
   customerCoordinates: {
     lat: { type: Number, default: 0 },
     lng: { type: Number, default: 0 }
@@ -19,8 +26,27 @@ const orderSchema = new mongoose.Schema({
   items: [{
     foodId: { type: String },
     name: { type: String, required: true },
-    price: { type: Number, required: true },
+    price: { type: Number, required: true }, // unit price including any extras (e.g. wine)
+    basePrice: { type: Number },              // package price before extras
     quantity: { type: Number, required: true },
+    // What the customer chose for each gift in the package
+    components: [{
+      _id: false,
+      type: { type: String },                       // mug, mirror, keychain, ...
+      uploadedImage: { type: String, default: "" }, // customer photo to print (mug, mirror)
+      customText: { type: String, default: "" },   // mug written name
+      initials: { type: String, default: "" },      // mirror: 1 letter, wine glass: 2 letters
+      memorableDate: { type: String, default: "" }, // wine glass (YYYY-MM-DD)
+      selectedOption: {                             // colour, chocolate type or wine
+        kind: { type: String, default: "" },        // "color" | "chocolate" | "wine"
+        id: { type: String, default: "" },
+        name: { type: String, default: "" },
+        image: { type: String, default: "" },
+        hex: { type: String, default: "" },
+        extraPrice: { type: Number, default: 0 }
+      }
+    }],
+    // The mug's written name and stickers are also kept here (sticker stock, older orders, analytics)
     image: { type: String, default: "" },
     customText: { type: String, default: "" },
     selectedStickers: [{
@@ -34,7 +60,22 @@ const orderSchema = new mongoose.Schema({
   prepaymentAmount: { type: Number, default: 0 }, // ቀብድ paid upfront
   paymentMethod: { type: String, default: "Manual Bank Transfer" },
   paymentAccount: { type: String, default: "" },
-  paymentProof: { type: String, default: "" }, // uploaded screenshot filename
+  paymentProof: { type: String, default: "" }, // screenshot from orders placed before transaction-ID checks
+  paymentReference: { type: String, default: "" }, // transaction ID or receipt link the customer entered
+  paymentVerification: {
+    status: { type: String, enum: ["verified", "needs_manual", ""], default: "" },
+    reasons: [{ _id: false, code: String, message: String }],
+    checkId: { type: String, default: "" },
+    checkedAt: { type: Date },
+    receipt: {
+      transactionId: String,
+      amount: Number,
+      payerName: String,
+      receiverName: String,
+      receiverAccount: String,
+      paidAt: Date
+    }
+  },
   status: { 
     type: String, 
     enum: [

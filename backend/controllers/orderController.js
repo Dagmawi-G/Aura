@@ -1,11 +1,12 @@
 import mongoose from "mongoose";
 import orderModel from "../models/orderModel.js";
 import stickerModel from "../models/stickerModel.js";
-import foodModel from "../models/foodModel.js";
+import foodModel, { COLOR_TYPES, componentsOf } from "../models/foodModel.js";
 import settingModel from "../models/settingModel.js";
-import fs from "fs";
 import { notifyAdminsOfOrder, getVapidPublicKey, savePushSubscription } from "../services/pushService.js";
-import { uploadToCloudinary } from "../config/cloudinary.js";
+import { verifyOrderPayment, verifierProviderFor } from "../config/paymentVerifier.js";
+import { isOwnCustomerDesign, isOwnPaymentProof } from "./uploadController.js";
+import { checkFulfillmentDate, isValidDateString } from "../utils/schedule.js";
 
 // Orders are only accepted while the database is reachable, so a paid order can never be lost in memory
 const requireDb = (req, res, next) => {
@@ -23,21 +24,158 @@ const ETHIOPIAN_PHONE_REGEX = /^(?:\+251|251|0)\d{9}$/;
 
 const MAX_ITEM_QUANTITY = 1000;
 
-// Reject an order and discard the screenshot multer already saved for it
-const rejectOrder = (req, res, message) => {
-  if (req.file?.path) {
-    fs.unlink(req.file.path, () => {});
+const rejectOrder = (req, res, message) => res.status(400).json({ success: false, message });
+
+const MAX_REFERENCE_LENGTH = 300;
+
+// Customer-facing wording for a payment the verifier turned down
+const rejectionMessage = (verification, method, minAmount) => {
+  const reason = verification.reasons?.[0] || {};
+  const provider = method.provider;
+  switch (reason.code) {
+    case "invalid_reference":
+      return /telebirr/i.test(provider)
+        ? "That is not a valid Telebirr transaction ID or receipt link. Please check it and try again."
+        : "That is not a valid CBE receipt link or FT reference. Please check it and try again.";
+    case "receipt_not_found":
+      return `We could not find a ${provider} payment with that transaction ID. Please check it and try again.`;
+    case "not_completed":
+      return "That payment has not completed yet. Please try again once it has gone through.";
+    case "receiver_mismatch":
+      return `That payment was not sent to the store's ${provider} account (${method.accountNumber}).`;
+    case "amount_too_low":
+      return `That payment is ${verification.receipt?.amount ?? "less than"} ETB, but the prepayment for this order is ${minAmount} ETB.`;
+    case "paid_before_order":
+      return "That payment was made too long before this order, so it cannot be used for it.";
+    case "already_used":
+      return "That payment has already been used for another order.";
+    default:
+      return reason.message || "We could not accept that payment. Please check the transaction ID and try again.";
   }
-  return res.status(400).json({ success: false, message });
 };
 
-// Same 4 tiers the storefront shows (<5km, 5-10km, 10-15km, >15km)
-const computeDeliveryFee = (distanceKm, tiers = {}) => {
-  if (distanceKm <= 0) return 0;
-  if (distanceKm < 5) return Number(tiers.under5) || 0;
-  if (distanceKm < 10) return Number(tiers.between5and10) || 0;
-  if (distanceKm <= 15) return Number(tiers.between10and15) || 0;
-  return Number(tiers.over15) || 0;
+// Map-distance delivery pricing, replaced by fixed-price delivery locations. Kept for reference.
+// // Same 4 tiers the storefront shows (<5km, 5-10km, 10-15km, >15km)
+// const computeDeliveryFee = (distanceKm, tiers = {}) => {
+//   if (distanceKm <= 0) return 0;
+//   if (distanceKm < 5) return Number(tiers.under5) || 0;
+//   if (distanceKm < 10) return Number(tiers.between5and10) || 0;
+//   if (distanceKm <= 15) return Number(tiers.between10and15) || 0;
+//   return Number(tiers.over15) || 0;
+// };
+
+const MAX_CUSTOM_TEXT = 7;
+
+const COMPONENT_LABELS = {
+  mug: "mug",
+  mirror: "mirror",
+  keychain: "keychain",
+  scrunchy: "scrunchy",
+  minibag: "mini bag",
+  hairpin: "hair pin",
+  chocolate: "chocolate",
+  wineglass: "wine glasses"
+};
+
+// Which option list each gift type picks from
+const optionKindFor = (type) => {
+  if (COLOR_TYPES.includes(type)) return { kind: "color", field: "colorOptions", label: "colour", required: true };
+  if (type === "chocolate") return { kind: "chocolate", field: "chocolateOptions", label: "chocolate type", required: true };
+  if (type === "wineglass") return { kind: "wine", field: "wineOptions", label: "wine", required: false };
+  return null;
+};
+
+// Check what the customer chose for one gift in the package.
+// Returns { component, extraPrice } with clean values taken from the database, or { error }.
+const buildComponent = (product, comp, chosen) => {
+  const type = comp.type;
+  const name = componentsOf(product).length > 1 ? `the ${COMPONENT_LABELS[type]} in "${product.name}"` : `"${product.name}"`;
+  const component = { type, uploadedImage: "", customText: "", initials: "", memorableDate: "" };
+  let extraPrice = 0;
+
+  if (type === "mug" || type === "mirror") {
+    const image = String(chosen.uploadedImage || "");
+    if (image && !isOwnCustomerDesign(image)) {
+      return { error: `The photo for ${name} could not be found. Please upload it again.` };
+    }
+    // Mug and mirror photos are set by the admin now; a customer photo is optional (older carts)
+    // if (type === "mirror" && !image) {
+    //   return { error: `Please upload a photo for ${name}.` };
+    // }
+    component.uploadedImage = image;
+  }
+
+  if (type === "mug") {
+    const text = String(chosen.customText || "").trim();
+    if (text.length > MAX_CUSTOM_TEXT) {
+      return { error: `The name on ${name} can be at most ${MAX_CUSTOM_TEXT} characters.` };
+    }
+    component.customText = text;
+  }
+
+  if (type === "mirror") {
+    const initial = String(chosen.initials || "").trim().toUpperCase();
+    if (!/^[A-Z]$/.test(initial)) {
+      return { error: `Please enter one letter (A-Z) for ${name}.` };
+    }
+    component.initials = initial;
+  }
+
+  if (type === "wineglass") {
+    const initials = String(chosen.initials || "").replace(/[^A-Za-z]/g, "").toUpperCase();
+    if (!/^[A-Z]{2}$/.test(initials)) {
+      return { error: `Please enter the two initials (A-Z) for ${name}.` };
+    }
+    const memorableDate = String(chosen.memorableDate || "").trim();
+    if (!isValidDateString(memorableDate)) {
+      return { error: `Please choose the memorable date for ${name}.` };
+    }
+    component.initials = initials;
+    component.memorableDate = memorableDate;
+  }
+
+  const optionKind = optionKindFor(type);
+  if (optionKind) {
+    const available = (comp[optionKind.field] || []).filter((opt) => opt.active !== false);
+    const wantedId = String(chosen.selectedOption?.id || chosen.selectedOption?._id || "");
+    const option = wantedId ? available.find((opt) => String(opt._id) === wantedId) : null;
+    if (wantedId && !option) {
+      return { error: `The ${optionKind.label} you chose for ${name} is no longer available. Please choose again.` };
+    }
+    if (!option && optionKind.required && available.length > 0) {
+      return { error: `Please choose a ${optionKind.label} for ${name}.` };
+    }
+    if (option) {
+      extraPrice = Math.max(0, Number(option.extraPrice) || 0);
+      component.selectedOption = {
+        kind: optionKind.kind,
+        id: String(option._id),
+        name: option.name,
+        image: option.image || "",
+        hex: option.hex || "",
+        extraPrice
+      };
+    }
+  }
+
+  return { component, extraPrice };
+};
+
+// Check the choices for every gift in the package
+const buildCustomization = (product, itm) => {
+  const chosenList = Array.isArray(itm.components) ? itm.components : [];
+  const components = [];
+  let extraPrice = 0;
+  for (const comp of componentsOf(product)) {
+    // Carts saved before packages carried the mug's name at the top level
+    const chosen = chosenList.find((c) => c?.type === comp.type) ||
+      (comp.type === "mug" ? { customText: itm.customText, uploadedImage: itm.uploadedImage } : {});
+    const result = buildComponent(product, comp, chosen);
+    if (result.error) return { error: result.error };
+    components.push(result.component);
+    extraPrice += result.extraPrice;
+  }
+  return { components, extraPrice };
 };
 
 // Turn the client's cart into order items using catalog names, prices and images from the database
@@ -80,8 +218,16 @@ const buildPricedItems = async (rawItems) => {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ITEM_QUANTITY) {
       return { error: `Invalid quantity for "${product.name}".` };
     }
+    const custom = buildCustomization(product, itm);
+    if (custom.error) {
+      return { error: custom.error };
+    }
+    const mug = custom.components.find((c) => c.type === "mug");
+
+    // Stickers are printed on the mug only
     const selectedStickers = [];
-    for (const st of Array.isArray(itm.selectedStickers) ? itm.selectedStickers : []) {
+    const clientStickers = mug && Array.isArray(itm.selectedStickers) ? itm.selectedStickers : [];
+    for (const st of clientStickers) {
       const sticker = stickerById.get(String(st.id || st._id));
       if (!sticker) {
         return { error: `The sticker "${st.name || "you selected"}" is no longer available. Please re-select your stickers.` };
@@ -91,10 +237,12 @@ const buildPricedItems = async (rawItems) => {
     items.push({
       foodId: String(product._id),
       name: product.name,
-      price: product.price,
+      price: product.price + custom.extraPrice,
+      basePrice: product.price,
       quantity,
       image: product.image,
-      customText: String(itm.customText || ""),
+      components: custom.components,
+      customText: mug?.customText || "",
       selectedStickers
     });
   }
@@ -169,15 +317,29 @@ const submitGuestOrder = async (req, res) => {
       return rejectOrder(req, res, "Additional phone number must have 9 digits after 0, 251, or +251");
     }
 
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message: "Please upload your transfer screenshot (Proof of Payment)"
-      });
+    // Proof of payment: a transaction ID / receipt link (checked automatically) or a screenshot (checked by the store)
+    const paymentReference = String(req.body.paymentReference || "").trim();
+    const paymentProof = typeof req.body.paymentProof === "string" ? req.body.paymentProof.trim() : "";
+    if (paymentProof && !isOwnPaymentProof(paymentProof)) {
+      return rejectOrder(req, res, "The payment screenshot could not be found. Please upload it again.");
+    }
+    if (!paymentReference && !paymentProof) {
+      return rejectOrder(req, res, "Please enter the transaction ID of your payment or upload a screenshot of it.");
+    }
+    if (paymentReference.length > MAX_REFERENCE_LENGTH) {
+      return rejectOrder(req, res, "That transaction ID or receipt link is too long. Please check it.");
     }
 
     const deliveryType = req.body.deliveryType === "Pickup" ? "Pickup" : "Delivery";
-    const isUrgent = req.body.isUrgent === "true" || req.body.isUrgent === true;
+    // Same-day urgent orders are switched off: the earliest pickup is tomorrow
+    // const isUrgent = req.body.isUrgent === "true" || req.body.isUrgent === true;
+    const isUrgent = false;
+
+    const deliveryDate = String(req.body.deliveryDate || "").trim();
+    const dateError = checkFulfillmentDate(deliveryType, deliveryDate);
+    if (dateError) {
+      return rejectOrder(req, res, dateError);
+    }
 
     // Rebuild items and every amount from the database; client-sent prices and totals are ignored
     const priced = await buildPricedItems(req.body.items);
@@ -187,13 +349,46 @@ const submitGuestOrder = async (req, res) => {
     const items = priced.items;
 
     const settings = (await settingModel.findOne({})) || new settingModel();
-    const distanceKm = Math.max(0, Number(req.body.distanceKm) || 0);
+
+    // Delivery is priced by the location the customer picked
+    let deliveryLocation = { id: "", name: "", price: 0 };
+    if (deliveryType === "Delivery") {
+      const location = (settings.deliveryLocations || []).find(
+        (loc) => loc.active !== false && String(loc._id) === String(req.body.deliveryLocationId || "")
+      );
+      if (!location) {
+        return rejectOrder(req, res, "Please choose one of the delivery locations.");
+      }
+      deliveryLocation = { id: String(location._id), name: location.name, price: Math.max(0, Number(location.price) || 0) };
+    }
+    // const distanceKm = Math.max(0, Number(req.body.distanceKm) || 0);
+    const distanceKm = 0;
     const subtotal = items.reduce((sum, itm) => sum + itm.price * itm.quantity, 0);
     const totalQuantity = items.reduce((sum, itm) => sum + itm.quantity, 0);
-    const deliveryFee = deliveryType === "Pickup" ? 0 : computeDeliveryFee(distanceKm, settings.deliveryTiers);
+    // const deliveryFee = deliveryType === "Pickup" ? 0 : computeDeliveryFee(distanceKm, settings.deliveryTiers);
+    const deliveryFee = deliveryType === "Pickup" ? 0 : deliveryLocation.price;
     const urgentFee = isUrgent ? Number(settings.urgentFee) || 0 : 0;
     const totalAmount = subtotal + deliveryFee + urgentFee;
     const prepaymentAmount = Math.min(totalAmount, (Number(settings.prepaymentPerItem) || 0) * totalQuantity);
+
+    // The account the customer paid into must be one of the store's own active accounts
+    const activeMethods = (settings.paymentMethods || []).filter((pm) => pm.active !== false);
+    const paymentMethod =
+      activeMethods.find((pm) => pm.provider === req.body.paymentMethod && pm.accountNumber === req.body.paymentAccount) ||
+      activeMethods.find((pm) => pm.provider === req.body.paymentMethod);
+    if (!paymentMethod) {
+      return rejectOrder(req, res, "Please choose one of the store's payment methods.");
+    }
+
+    // One payment, one order (also covers payments that can only be checked by hand)
+    const reusedBy = await orderModel.findOne(
+      paymentReference
+        ? { paymentReference: { $regex: new RegExp(`^${escapeRegex(paymentReference)}$`, "i") }, status: { $ne: "Cancelled" } }
+        : { paymentProof: paymentProof, status: { $ne: "Cancelled" } }
+    );
+    if (reusedBy) {
+      return rejectOrder(req, res, "That payment has already been used for another order.");
+    }
 
     const stickerNeeds = stickerNeedsFromItems(items);
     const reservation = await reserveStickerStock(stickerNeeds);
@@ -203,8 +398,6 @@ const submitGuestOrder = async (req, res) => {
 
     let newOrder;
     try {
-      const paymentProofFilename =
-        (await uploadToCloudinary(req.file.path, "aura/receipts")) || req.file.filename;
 
       let customerCoordinates = { lat: 0, lng: 0 };
       if (req.body.customerCoordinates) {
@@ -238,7 +431,8 @@ const submitGuestOrder = async (req, res) => {
         secondaryPhone: cleanSecondaryPhone,
         customerEmail: req.body.customerEmail || "",
         deliveryType: deliveryType,
-        deliveryAddress: req.body.deliveryAddress || "",
+        deliveryAddress: deliveryType === "Delivery" ? String(req.body.deliveryAddress || "").trim().slice(0, 300) : "",
+        deliveryLocation: deliveryLocation,
         customerCoordinates: customerCoordinates,
         distanceKm: distanceKm,
         deliveryFee: deliveryFee,
@@ -248,11 +442,12 @@ const submitGuestOrder = async (req, res) => {
         subtotal: subtotal,
         totalAmount: totalAmount,
         prepaymentAmount: prepaymentAmount,
-        paymentMethod: req.body.paymentMethod || "Bank / Mobile Transfer",
-        paymentAccount: req.body.paymentAccount || "",
-        paymentProof: paymentProofFilename,
+        paymentMethod: paymentMethod.provider,
+        paymentAccount: paymentMethod.accountNumber,
+        paymentReference: paymentReference,
+        paymentProof: paymentProof,
         notes: req.body.notes || "",
-        deliveryDate: req.body.deliveryDate || "",
+        deliveryDate: deliveryDate,
         status: "Ordered"
       });
 
@@ -263,6 +458,70 @@ const submitGuestOrder = async (req, res) => {
       throw saveError;
     }
 
+    // Check the payment against the provider's own receipt
+    const verifierProvider = verifierProviderFor(paymentMethod.provider);
+    let verification = {
+      status: "needs_manual",
+      reasons: paymentReference
+        ? [{ code: "provider_not_supported", message: `${paymentMethod.provider} payments are checked by the store manually` }]
+        : [{ code: "screenshot_only", message: "the customer sent a payment screenshot; compare it with your account" }],
+      receipt: null,
+      checkId: null
+    };
+    // A screenshot alone cannot be checked automatically
+    if (verifierProvider && paymentReference) {
+      try {
+        verification = await verifyOrderPayment({
+          provider: verifierProvider,
+          reference: paymentReference,
+          receiver: paymentMethod,
+          minAmount: prepaymentAmount,
+          order: newOrder
+        });
+      } catch (verifyError) {
+        console.error("Payment verification error:", verifyError);
+        verification = {
+          status: "needs_manual",
+          reasons: [{ code: "verifier_error", message: "the payment could not be checked automatically" }],
+          receipt: null,
+          checkId: null
+        };
+      }
+    }
+
+    if (verification.status === "rejected") {
+      // The payment does not cover this order, so the order is not kept
+      await orderModel.deleteOne({ _id: newOrder._id });
+      await releaseStickerStock(stickerNeeds).catch(() => {});
+      return res.status(400).json({
+        success: false,
+        paymentStatus: "rejected",
+        message: rejectionMessage(verification, paymentMethod, prepaymentAmount)
+      });
+    }
+
+    const receipt = verification.receipt;
+    newOrder.paymentVerification = {
+      status: verification.status,
+      reasons: verification.reasons || [],
+      checkId: verification.checkId || "",
+      checkedAt: new Date(),
+      receipt: receipt
+        ? {
+            transactionId: receipt.transactionId,
+            amount: receipt.amount,
+            payerName: receipt.payerName,
+            receiverName: receipt.receiverName,
+            receiverAccount: receipt.receiverAccount,
+            paidAt: receipt.paidAt
+          }
+        : undefined
+    };
+    if (verification.status === "verified") {
+      newOrder.status = "Payment Verified";
+    }
+    await newOrder.save();
+
     // Trigger website push notification to admin phone & devices
     try {
       notifyAdminsOfOrder(newOrder);
@@ -272,7 +531,11 @@ const submitGuestOrder = async (req, res) => {
 
     res.json({
       success: true,
-      message: "Order submitted successfully! Proof received.",
+      paymentStatus: verification.status,
+      message:
+        verification.status === "verified"
+          ? "Order placed and payment confirmed!"
+          : "Order placed! The store will confirm your payment shortly.",
       orderNumber: newOrder.orderNumber,
       order: newOrder
     });

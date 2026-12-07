@@ -7,11 +7,12 @@ import settingRouter from "./routes/settingRoute.js";
 import stickerRouter from "./routes/stickerRoute.js";
 import orderRouter from "./routes/orderRoute.js";
 import { startKeepAlive } from "./utils/keepAlive.js";
+import { initPaymentVerifier } from "./config/paymentVerifier.js";
 import "dotenv/config";
 
 // App config
 const app = express();
-const port = process.env.PORT || 4000;
+const port = process.env.PORT || 5000;
 
 // Middlewares
 app.use(express.json({ limit: "50mb" }));
@@ -23,7 +24,7 @@ if (!process.env.JWT_SECRET) {
 }
 
 // DB connection (create the first admin with: npm run create-admin)
-connectDB();
+connectDB().then(() => initPaymentVerifier());
 
 // Health check / Keep-Alive ping endpoints (to prevent Render from sleeping)
 const handlePing = (req, res) => {

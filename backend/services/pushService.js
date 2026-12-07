@@ -34,6 +34,14 @@ export const savePushSubscription = async (subscription, adminName = "Admin") =>
   return true;
 };
 
+// " • Delivery to Bole on 2026-12-08" / " • Pickup on 2026-12-08"
+const fulfillmentText = (order) => {
+  if (!order.deliveryType || !order.deliveryDate) return "";
+  if (order.deliveryType === "Pickup") return ` • Pickup on ${order.deliveryDate}`;
+  const place = order.deliveryLocation?.name ? ` to ${order.deliveryLocation.name}` : "";
+  return ` • Delivery${place} on ${order.deliveryDate}`;
+};
+
 export const notifyAdminsOfOrder = async (order) => {
   if (!order) return;
 
@@ -41,7 +49,7 @@ export const notifyAdminsOfOrder = async (order) => {
   const title = isUrgent ? "⚡ New Urgent Order" : "📦 New Order";
   const body = isUrgent
     ? `⚡ Urgent Order #${order.orderNumber} from ${order.customerName} (${order.totalAmount} ETB) - Same-Day Express!`
-    : `📦 Order #${order.orderNumber} from ${order.customerName} (${order.totalAmount} ETB).`;
+    : `📦 Order #${order.orderNumber} from ${order.customerName} (${order.totalAmount} ETB)${fulfillmentText(order)}.`;
 
   const notifIcon = isUrgent ? "/order-urgent-icon.png" : "/order-normal-icon.png";
 

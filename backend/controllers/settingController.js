@@ -24,6 +24,17 @@ const defaultPaymentMethods = [
   }
 ];
 
+// Keep only well-formed delivery locations from the admin form
+const parseDeliveryLocations = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((loc) => ({
+      ...(loc?._id ? { _id: String(loc._id) } : {}),
+      name: String(loc?.name || "").trim().slice(0, 80),
+      price: Math.max(0, Number(loc?.price) || 0),
+      active: loc?.active !== false
+    }))
+    .filter((loc) => loc.name);
+
 // Get Settings
 const getSettings = async (req, res) => {
   try {
@@ -75,18 +86,20 @@ const getSettings = async (req, res) => {
 // Update Settings
 const updateSettings = async (req, res) => {
   try {
-    const { storeName, storeAddress, storeCoordinates, deliveryRatePerKm, deliveryTiers, urgentFee, storePhone, prepaymentPerItem, currency, paymentMethods } = req.body;
+    const { storeName, storeAddress, storeCoordinates, deliveryLocations, deliveryRatePerKm, deliveryTiers, urgentFee, storePhone, prepaymentPerItem, currency, paymentMethods } = req.body;
     let settings = await settingModel.findOne({});
     if (!settings) {
       settings = new settingModel({
         storeName, storeAddress, storeCoordinates,
         deliveryRatePerKm, deliveryTiers, urgentFee, storePhone, prepaymentPerItem,
-        currency, paymentMethods
+        currency, paymentMethods,
+        deliveryLocations: parseDeliveryLocations(deliveryLocations)
       });
     } else {
       if (storeName !== undefined) settings.storeName = storeName;
       if (storeAddress !== undefined) settings.storeAddress = storeAddress;
       if (storeCoordinates !== undefined) settings.storeCoordinates = storeCoordinates;
+      if (deliveryLocations !== undefined) settings.deliveryLocations = parseDeliveryLocations(deliveryLocations);
       if (deliveryRatePerKm !== undefined) settings.deliveryRatePerKm = Number(deliveryRatePerKm);
       if (deliveryTiers !== undefined) {
         settings.deliveryTiers = {

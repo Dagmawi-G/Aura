@@ -39,3 +39,17 @@ export const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
   fileFilter: fileFilter
 });
+
+// Photos customers send for printing on their gift: common photo formats only (no SVG, which can carry scripts)
+const CUSTOMER_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+export const customerUpload = multer({
+  storage: storage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 }, // 5MB max
+  fileFilter: (req, file, cb) => {
+    if (CUSTOMER_IMAGE_TYPES.includes(file.mimetype.toLowerCase())) {
+      cb(null, true);
+    } else {
+      cb(new Error("Please choose a JPG, PNG or WEBP photo under 5MB."), false);
+    }
+  }
+});

@@ -1,14 +1,47 @@
 import mongoose from "mongoose";
 
+// The gifts a package can contain. The admin picks which ones each package includes.
+export const COMPONENT_TYPES = ["mug", "mirror", "keychain", "scrunchy", "minibag", "hairpin", "chocolate", "wineglass"];
+// Gifts whose customer picks a colour
+export const COLOR_TYPES = ["keychain", "scrunchy", "minibag", "hairpin"];
+
+// A choice the admin sets up: a colour, a chocolate type or a wine
+const optionSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  image: { type: String, default: "" },
+  extraPrice: { type: Number, default: 0 }, // added to the package price when chosen
+  hex: { type: String, default: "" },       // colour swatch shown to customers (colours only)
+  active: { type: Boolean, default: true }
+});
+
+// One gift inside a package, with the choices customers get for it
+const componentSchema = new mongoose.Schema({
+  type: { type: String, enum: COMPONENT_TYPES, required: true },
+  image: { type: String, default: "" }, // photo of this gift set by the admin (mug, mirror)
+  colorOptions: [optionSchema],     // keychain, scrunchy, mini bag, hair pin
+  chocolateOptions: [optionSchema], // chocolate
+  wineOptions: [optionSchema]       // wine glass (optional add-on)
+}, { _id: false });
+
 const foodSchema = new mongoose.Schema({
   name: { type: String, required: true },
   description: { type: String, default: "" },
   price: { type: Number, required: true },
-  image: { type: String, required: true },
+  image: { type: String, required: true }, // package photo shown on the collection page
   category: { type: String, default: "General" },
-  stickers: [{ type: String }], // IDs or names of attached stickers
+  // What the package contains. Items saved before packages existed have none and are a single mug.
+  components: [componentSchema],
+  stickers: [{ type: String }], // IDs or names of stickers customers can pick for the mug
   order: { type: Number, default: 0 },
 }, { timestamps: true });
+
+// Gifts always appear in this order (mug first)
+export const sortComponents = (list) =>
+  [...list].sort((a, b) => COMPONENT_TYPES.indexOf(a.type) - COMPONENT_TYPES.indexOf(b.type));
+
+// The gifts in a package (older items are a single mug)
+export const componentsOf = (food) =>
+  food?.components && food.components.length > 0 ? sortComponents(food.components) : [{ type: "mug" }];
 
 const foodModel = mongoose.models.item || mongoose.models.items || mongoose.model("item", foodSchema, "items");
 

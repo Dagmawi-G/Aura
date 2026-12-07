@@ -5,7 +5,7 @@ import http from "http";
  * Automatically pings the Render backend URL every 10 minutes to prevent
  * Render free tier instances from going to sleep after 15 minutes of inactivity.
  */
-export function startKeepAlive(port = 4000) {
+export function startKeepAlive(port = 5000) {
   // Render automatically provides RENDER_EXTERNAL_URL (e.g., https://your-service.onrender.com)
   // or users can specify BACKEND_URL / SERVER_URL in .env
   const targetUrl =
