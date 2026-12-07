@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { StoreContext, getImageUrl } from "../../context/StoreContext";
 import { toast } from "react-toastify";
 import "./CartItemDetails.css";
+import { componentsOf, describeComponents, componentPhotos } from "../../utils/itemTypes";
 
 const CartItemDetails = () => {
   const { cartItemId } = useParams();
@@ -133,6 +134,7 @@ const CartItemDetails = () => {
       customText: customText.trim(),
       selectedStickers,
       quantity,
+      components: (item.components || []).map((c) => (c.type === "mug" ? { ...c, customText: customText.trim() } : c)),
     });
     navigate("/cart");
   };
@@ -143,6 +145,7 @@ const CartItemDetails = () => {
       customText: customText.trim(),
       selectedStickers,
       quantity,
+      components: (item.components || []).map((c) => (c.type === "mug" ? { ...c, customText: customText.trim() } : c)),
     });
     navigate("/order");
   };
@@ -155,6 +158,9 @@ const CartItemDetails = () => {
   };
 
   const itemSubtotal = item.price * quantity;
+  const isMug = componentsOf(item).some((c) => c.type === "mug");
+  const personalisationLines = describeComponents(item);
+  const hasPersonalisation = personalisationLines.length > 0 || componentPhotos(item).length > 0;
 
   return (
     <div className="cart-item-details-page fade-in">
@@ -188,7 +194,7 @@ const CartItemDetails = () => {
                 alt={item.name}
                 className="preview-product-img"
               />
-              {customText && (
+              {isMug && customText && (
                 <div className="preview-custom-overlay">
                   <span className="preview-overlay-text">{customText}</span>
                 </div>
@@ -206,7 +212,7 @@ const CartItemDetails = () => {
                 </span>
               </div>
 
-              {/* Delivery Meta Summary */}
+              {/* Delivery Meta Summary — pickup / delivery is chosen at Order & Pay now
               <div className="preview-fulfillment-tag">
                 <span className="tag-icon">
                   {item.deliveryType === "Pickup" ? "🏬" : "🚚"}
@@ -215,12 +221,44 @@ const CartItemDetails = () => {
                   {item.deliveryType === "Pickup" ? "Store Pickup" : `Delivery (${item.distanceKm || 0} km)`}
                 </span>
               </div>
+              */}
+              <div className="preview-fulfillment-tag">
+                <span className="tag-icon">🚚</span>
+                <span className="tag-text">Pickup or delivery is chosen at Order & Pay</span>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Right Column: Editable Controls */}
         <div className="details-editor-column">
+          {/* Personalisation chosen in the customiser (read-only here) */}
+          {hasPersonalisation && (
+            <div className="editor-card aura-glass">
+              <div className="editor-card-header">
+                <h3 className="editor-section-title">🎁 Your Personalisation</h3>
+              </div>
+              <div className="personalisation-summary">
+                {personalisationLines.map((line, li) => (
+                  <div key={li} className="personalisation-row">
+                    <strong>{line}</strong>
+                  </div>
+                ))}
+                {componentPhotos(item).map((c) => (
+                  <div key={c.type} className="personalisation-row">
+                    <span className="personalisation-label">📷 Photo ({c.type})</span>
+                    <img src={getImageUrl(c.uploadedImage, url)} alt="Your photo" className="personalisation-photo" />
+                  </div>
+                ))}
+              </div>
+              <p className="editor-section-desc">
+                To change these, remove this item and customise it again.
+              </p>
+            </div>
+          )}
+
+          {isMug && (
+          <>
           {/* 1. Written Name Editor */}
           <div className="editor-card aura-glass">
             <div className="editor-card-header">
@@ -274,14 +312,14 @@ const CartItemDetails = () => {
                 className={`details-tab-btn ${stickerTab === "Mix" ? "active" : ""}`}
                 onClick={() => setStickerTab("Mix")}
               >
-                🎨 A. Mix ({mixStickers.length})
+                🎨 Mix ({mixStickers.length})
               </button>
               <button
                 type="button"
                 className={`details-tab-btn ${stickerTab === "Fixed" ? "active" : ""}`}
                 onClick={() => setStickerTab("Fixed")}
               >
-                📌 B. Fixed ({fixedStickers.length})
+                📌 Fixed ({fixedStickers.length})
               </button>
             </div>
 
@@ -399,6 +437,9 @@ const CartItemDetails = () => {
               )}
             </div>
           </div>
+
+          </>
+          )}
 
           {/* 3. Quantity Adjuster */}
           <div className="editor-card aura-glass">

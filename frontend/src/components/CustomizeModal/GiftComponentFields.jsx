@@ -1,0 +1,196 @@
+import React from "react";
+import PhotoUpload from "./PhotoUpload";
+import { getImageUrl } from "../../context/StoreContext";
+import { getComponentOptions, swatchColor } from "../../utils/itemTypes";
+
+/**
+ * Personalisation fields for one gift in a package (everything except the mug's stickers and name).
+ * Props:
+ *   comp          — the gift from the package ({ type, colorOptions, ... })
+ *   value         — { uploadedImage, initials, memorableDate, selectedOptionId }
+ *   onChange      — receives a partial update
+ *   url, currency, onUploadingChange
+ */
+const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploadingChange }) => {
+  const type = comp.type;
+  const { kind: optionKind, options } = getComponentOptions(comp);
+  const initials = value.initials || "";
+  const initialsLength = type === "wineglass" ? 2 : 1;
+
+  const setLetter = (idx, raw, input) => {
+    const letter = raw.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(-1);
+    const chars = initials.padEnd(initialsLength, " ").split("");
+    chars[idx] = letter || " ";
+    onChange({ initials: chars.join("").replace(/ /g, "").slice(0, initialsLength) });
+    if (letter && idx < initialsLength - 1) {
+      const nextInput = input.parentElement.querySelectorAll("input")[idx + 1];
+      if (nextInput) nextInput.focus();
+    }
+  };
+
+  return (
+    <>
+      {/* Photo of the mug / mirror, uploaded by the admin */}
+      {(type === "mug" || type === "mirror") && comp.image && (
+        <div className="cust-section-box gift-photo-preview">
+          <img src={getImageUrl(comp.image, url)} alt={type === "mirror" ? "Mirror" : "Mug"} />
+        </div>
+      )}
+
+      {/* Customer photo upload — turned off: the admin now provides the mug and mirror photos.
+      {(type === "mug" || type === "mirror") && (
+        <div className="cust-section-box">
+          <div className="section-title-row">
+            <label className="cust-section-title">
+              📷 {type === "mirror" ? "Photo for the Mirror" : "Photo for the Mug (Optional)"}
+            </label>
+          </div>
+          <PhotoUpload
+            value={value.uploadedImage || ""}
+            onChange={(img) => onChange({ uploadedImage: img })}
+            url={url}
+            required={type === "mirror"}
+            onUploadingChange={onUploadingChange}
+          />
+        </div>
+      )}
+      */}
+
+      {/* Initial letter(s): mirror 1, wine glasses 2 */}
+      {(type === "mirror" || type === "wineglass") && (
+        <div className="cust-section-box">
+          <div className="section-title-row">
+            <label className="cust-section-title">
+              🔤 {type === "wineglass" ? "Your Two Initials" : "Initial Letter for the Mirror"}
+            </label>
+            <span className="char-count-badge">{initials.length}/{initialsLength}</span>
+          </div>
+          <div className="initials-input-row">
+            {Array.from({ length: initialsLength }).map((_, idx) => (
+              <React.Fragment key={idx}>
+                {idx > 0 && <span className="initials-amp">&amp;</span>}
+                <input
+                  type="text"
+                  autoCapitalize="characters"
+                  maxLength={2}
+                  className="form-input initial-letter-input"
+                  placeholder={idx === 0 ? "A" : "B"}
+                  value={initials[idx] || ""}
+                  onChange={(e) => setLetter(idx, e.target.value, e.target)}
+                />
+              </React.Fragment>
+            ))}
+          </div>
+          <p className="cust-field-hint">
+            {type === "wineglass" ? "One letter for each of you (A-Z)." : "One letter (A-Z) to go on the mirror."}
+          </p>
+        </div>
+      )}
+
+      {/* Memorable date (wine glasses) */}
+      {type === "wineglass" && (
+        <div className="cust-section-box">
+          <label className="cust-section-title">💞 Your Memorable Date</label>
+          <input
+            type="date"
+            className="form-input memorable-date-input"
+            value={value.memorableDate || ""}
+            onChange={(e) => onChange({ memorableDate: e.target.value })}
+          />
+          <p className="cust-field-hint">An anniversary, the day you met, a wedding day…</p>
+        </div>
+      )}
+
+      {/* Colour / chocolate type / wine */}
+      {optionKind && options.length > 0 && (
+        <div className="cust-section-box">
+          <div className="section-title-row">
+            <label className="cust-section-title">
+              {optionKind === "color" && <>🎨 Choose a Colour</>}
+              {optionKind === "chocolate" && <>🍫 Choose Your Chocolate</>}
+              {optionKind === "wine" && <>🍷 Add a Bottle of Wine (Optional)</>}
+            </label>
+          </div>
+          {/* Colours: small swatches, with the photo of the chosen colour above them */}
+          {optionKind === "color" && (() => {
+            const selected = options.find((opt) => String(opt._id) === value.selectedOptionId);
+            const shown = selected || options[0];
+            return (
+              <>
+                {shown?.image && (
+                  <div className="color-preview">
+                    <img src={getImageUrl(shown.image, url)} alt={shown.name} />
+                    <span className="color-preview-name">{selected ? selected.name : "Tap a colour to choose"}</span>
+                  </div>
+                )}
+                <div className="color-swatch-row">
+                  {options.map((opt) => {
+                    const isSelected = String(opt._id) === value.selectedOptionId;
+                    return (
+                      <button
+                        key={opt._id}
+                        type="button"
+                        title={opt.name}
+                        aria-label={opt.name}
+                        className={`color-swatch ${isSelected ? "selected" : ""}`}
+                        style={{ background: swatchColor(opt) }}
+                        onClick={() => onChange({ selectedOptionId: String(opt._id) })}
+                      />
+                    );
+                  })}
+                </div>
+                {selected && Number(selected.extraPrice) > 0 && (
+                  <p className="cust-field-hint">+{selected.extraPrice} {currency}</p>
+                )}
+              </>
+            );
+          })()}
+
+          {optionKind !== "color" && (
+          <div className={`option-choice-grid ${optionKind}`}>
+            {optionKind === "wine" && (
+              <button
+                type="button"
+                className={`option-choice-card ${!value.selectedOptionId ? "selected" : ""}`}
+                onClick={() => onChange({ selectedOptionId: "" })}
+              >
+                <span className="option-choice-noimg">🥂</span>
+                <span className="option-choice-name">No wine</span>
+                <span className="option-choice-price">Glasses only</span>
+              </button>
+            )}
+            {options.map((opt) => {
+              const isSelected = String(opt._id) === value.selectedOptionId;
+              return (
+                <button
+                  key={opt._id}
+                  type="button"
+                  className={`option-choice-card ${isSelected ? "selected" : ""}`}
+                  onClick={() =>
+                    onChange({ selectedOptionId: isSelected && optionKind === "wine" ? "" : String(opt._id) })
+                  }
+                >
+                  {opt.image ? (
+                    <img src={getImageUrl(opt.image, url)} alt={opt.name} className="option-choice-img" />
+                  ) : (
+                    <span className="option-choice-noimg">
+                      {optionKind === "chocolate" ? "🍫" : optionKind === "wine" ? "🍷" : "🎨"}
+                    </span>
+                  )}
+                  <span className="option-choice-name">{opt.name}</span>
+                  {Number(opt.extraPrice) > 0 && (
+                    <span className="option-choice-price">+{opt.extraPrice} {currency}</span>
+                  )}
+                  {isSelected && <span className="option-choice-check">✓</span>}
+                </button>
+              );
+            })}
+          </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+};
+
+export default GiftComponentFields;

@@ -4,6 +4,9 @@ import "./CustomizeModal.css";
 import { StoreContext, getImageUrl } from "../../context/StoreContext";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
+import GiftComponentFields from "./GiftComponentFields";
+import OrderPreview from "./OrderPreview";
+import { COLOR_TYPES, componentsOf, componentInfo, getComponentOptions } from "../../utils/itemTypes";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -50,7 +53,49 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   const [customText, setCustomText] = useState("");
   const fontStyle = "modern";
   const [selectedStickers, setSelectedStickers] = useState([]);
+  // Cart item waiting for the customer to confirm the order preview (Order & Pay)
+  const [previewItem, setPreviewItem] = useState(null);
+  useEffect(() => {
+    if (!isOpen) setPreviewItem(null);
+  }, [isOpen]);
   const [stickerTab, setStickerTab] = useState("Mix"); // 'Mix' or 'Fixed'
+
+  // Gifts in this package and what the customer chose for each:
+  // type -> { uploadedImage, initials, memorableDate, selectedOptionId }
+  const components = componentsOf(product);
+  const hasMug = components.some((c) => c.type === "mug");
+  const [choices, setChoices] = useState({});
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  const updateChoice = (type, patch) => {
+    setChoices((prev) => ({ ...prev, [type]: { ...(prev[type] || {}), ...patch } }));
+    setValidationError("");
+  };
+
+  // Colours and chocolate start on their first option; the customer can change it (wine stays optional)
+  useEffect(() => {
+    if (!isOpen || !product) return;
+    setChoices((prev) => {
+      let next = prev;
+      for (const comp of components) {
+        if (!COLOR_TYPES.includes(comp.type) && comp.type !== "chocolate") continue;
+        const { options } = getComponentOptions(comp);
+        const current = prev[comp.type]?.selectedOptionId;
+        if (options.length === 0 || options.some((o) => String(o._id) === current)) continue;
+        next = { ...next, [comp.type]: { ...(prev[comp.type] || {}), selectedOptionId: String(options[0]._id) } };
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, product]);
+
+  // The option (colour / chocolate / wine) chosen for a gift, from the package's own list
+  const chosenOption = (comp) => {
+    const { kind, options } = getComponentOptions(comp);
+    const opt = options.find((o) => String(o._id) === choices[comp.type]?.selectedOptionId);
+    return opt ? { kind, opt } : null;
+  };
+  const extrasTotal = components.reduce((sum, comp) => sum + (Number(chosenOption(comp)?.opt.extraPrice) || 0), 0);
   const [isOutsideAddis, setIsOutsideAddis] = useState(false);
   // Quantity is always 1 per cart item — add another item to the cart for more
 
@@ -156,7 +201,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     return product.stickers.includes(sticker.name) || product.stickers.includes(sticker._id);
   });
 
-  // Classify stickers into Mix (A) and Fixed (B)
+  // Classify stickers into Mix and Fixed
   const mixStickers = availableStickers.filter((s) => (s.stickerType || "Mix") === "Mix");
   const fixedStickers = availableStickers.filter((s) => (s.stickerType || "Mix") === "Fixed");
 
@@ -492,7 +537,33 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     );
   };
 
+  // Returns an error message if the personalisation of any gift in the package is incomplete
+  const getPersonalisationError = () => {
+    if (uploadingPhoto) return "Please wait for your photo to finish uploading.";
+    for (const comp of components) {
+      const c = choices[comp.type] || {};
+      const label = componentInfo(comp.type).label.toLowerCase();
+      const hasOptions = getComponentOptions(comp).options.length > 0;
+      // The mug and mirror photos are now uploaded by the admin, so customers no longer send one
+      // if (comp.type === "mirror" && !c.uploadedImage) return "Please upload the photo for the mirror 📷";
+      if (comp.type === "mirror" && !/^[A-Z]$/.test(c.initials || "")) return "Please enter one initial letter (A-Z) for the mirror.";
+      if (comp.type === "wineglass" && !/^[A-Z]{2}$/.test(c.initials || "")) return "Please enter both initials (A-Z) for the wine glasses.";
+      if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";
+      if (COLOR_TYPES.includes(comp.type) && hasOptions && !chosenOption(comp)) return `Please choose a colour for the ${label} 🎨`;
+      if (comp.type === "chocolate" && hasOptions && !chosenOption(comp)) return "Please choose a chocolate type 🍫";
+    }
+    return "";
+  };
+
   const handleAddToCart = (directCheckout = false) => {
+    const personalisationError = getPersonalisationError();
+    if (personalisationError) {
+      setValidationError(personalisationError);
+      toast.error(personalisationError);
+      return;
+    }
+
+    /* Pickup / delivery is now chosen on the Order & Pay page, not per item.
     if (deliveryType === "Delivery" && !customerCoordinates) {
       const msg = "Please choose your delivery location on the map (or select Store Pickup) to proceed 📍";
       setValidationError(msg);
@@ -507,84 +578,84 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
       toast.error("Addis Ababa Delivery Only: We do not offer delivery outside Addis Ababa");
       return;
     }
+    */
     setValidationError("");
 
     const payload = {
       foodId: product._id,
       name: product.name,
-      price: product.price,
+      price: product.price + extrasTotal,
+      basePrice: product.price,
       image: product.image,
       quantity: 1,
-      customText,
-      selectedStickers,
-      deliveryType,
-      distanceKm: calculatedDistance,
-      deliveryFee,
-      customerLocation: deliveryType === "Delivery" ? customerLocation : "Store Pickup",
-      customerCoordinates,
+      // The mug's name and stickers are also kept on the item itself (cart editing, sticker stock)
+      customText: hasMug ? customText : "",
+      selectedStickers: hasMug ? selectedStickers : [],
+      components: components.map((comp) => {
+        const c = choices[comp.type] || {};
+        const chosen = chosenOption(comp);
+        return {
+          type: comp.type,
+          uploadedImage: comp.type === "mug" || comp.type === "mirror" ? c.uploadedImage || "" : "",
+          customText: comp.type === "mug" ? customText : "",
+          initials: comp.type === "mirror" || comp.type === "wineglass" ? c.initials || "" : "",
+          memorableDate: comp.type === "wineglass" ? c.memorableDate || "" : "",
+          selectedOption: chosen
+            ? {
+                kind: chosen.kind,
+                id: String(chosen.opt._id),
+                name: chosen.opt.name,
+                image: chosen.opt.image || "",
+                hex: chosen.opt.hex || "",
+                extraPrice: Number(chosen.opt.extraPrice) || 0
+              }
+            : null
+        };
+      }),
+      // Delivery is chosen at checkout now
+      // deliveryType,
+      // distanceKm: calculatedDistance,
+      // deliveryFee,
+      // customerLocation: deliveryType === "Delivery" ? customerLocation : "Store Pickup",
+      // customerCoordinates,
     };
+
+    // Order & Pay: show the customer a preview of the order first
+    if (directCheckout) {
+      setPreviewItem(payload);
+      return;
+    }
 
     addCustomizedItemToCart(payload);
     onClose();
-
-    if (directCheckout) navigate("/order");
   };
 
-  const itemPrice = product.price;
-  const itemTotal = itemPrice + (deliveryType === "Delivery" ? deliveryFee : 0);
+  // The customer confirmed the preview: add it and go to Order & Pay
+  const confirmPreview = () => {
+    if (!previewItem) return;
+    addCustomizedItemToCart(previewItem);
+    setPreviewItem(null);
+    onClose();
+    navigate("/order");
+  };
 
   if (!isOpen || !product) return null;
 
-  return ReactDOM.createPortal(
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="customize-modal-card fade-in" onClick={(e) => e.stopPropagation()}>
-        {/* Mobile Grab Bar */}
-        <div className="sheet-grab-bar mobile-only">
-          <div className="grab-pill"></div>
-        </div>
+  const itemPrice = product.price + extrasTotal;
+  const isPackage = components.length > 1;
+  // A single colour item previews the chosen colour's photo; a package always shows its own photo
+  const previewOption = !isPackage ? chosenOption(components[0])?.opt : null;
+  // const itemTotal = itemPrice + (deliveryType === "Delivery" ? deliveryFee : 0);
 
-        {/* Header */}
-        <div className="customize-modal-header">
-          <div className="header-text-block">
-            <h2 className="cust-product-title">Customize {product.name}</h2>
-          </div>
-          <button className="modal-close-btn" onClick={onClose} aria-label="Close">✕</button>
-        </div>
 
-        <div className="customize-modal-body">
-          {/* Top Live Preview Banner */}
-          <div className="live-preview-box">
-            <div className="preview-image-container">
-              <img
-                src={getImageUrl(product.image, url)}
-                alt={product.name}
-                className="preview-base-img"
-              />
-              {customText && (
-                <div className={`live-custom-text-overlay ${fontStyle.toLowerCase()}`}>
-                  <span>{customText}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="preview-meta">
-              <h3 className="product-modal-name">{product.name}</h3>
-              <p className="product-modal-price">
-                {product.price} <span className="currency-tag">{settings.currency}</span>
-              </p>
-              {product.description && (
-                <p className="product-modal-desc">{product.description}</p>
-              )}
-            </div>
-          </div>
-
-          {/* Form Sections */}
-          <div className="cust-form-sections">
-            {/* 1. Sticker Selection (Classified into Mix and Fixed) */}
+  // Stickers and written name for the mug
+  const renderMugSections = () => (
+    <>
+            {/* Sticker Selection (Classified into Mix and Fixed) */}
             <div className="cust-section-box">
               <div className="section-title-row">
                 <label className="cust-section-title">
-                  ✨ 1. Select Stickers
+                  ✨ Select Stickers
                 </label>
                 <span className="selection-count-badge">
                   {selectedStickers.length} Selected
@@ -598,14 +669,14 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                   className={`sticker-tab-btn ${stickerTab === "Mix" ? "active" : ""}`}
                   onClick={() => setStickerTab("Mix")}
                 >
-                  🎨 A. Mix ({mixStickers.length})
+                  🎨 Mix ({mixStickers.length})
                 </button>
                 <button
                   type="button"
                   className={`sticker-tab-btn ${stickerTab === "Fixed" ? "active" : ""}`}
                   onClick={() => setStickerTab("Fixed")}
                 >
-                  📌 B. Fixed ({fixedStickers.length})
+                  📌 Fixed ({fixedStickers.length})
                 </button>
               </div>
 
@@ -721,11 +792,11 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
               </div>
             </div>
 
-            {/* 2. Written Name (Max 7 characters, English words & numbers only) */}
+            {/* Written Name (Max 7 characters, English words & numbers only) */}
             <div className="cust-section-box">
               <div className="section-title-row">
                 <label className="cust-section-title">
-                  ✍️ 2. Written Name to Print on Item
+                  ✍️ Written Name to Print on Item
                 </label>
                 <span 
                   className="char-count-badge" 
@@ -750,14 +821,83 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                 />
               </div>
             </div>
+    </>
+  );
 
-            {/* 3. Fulfillment & Delivery Location */}
+  return ReactDOM.createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="customize-modal-card fade-in" onClick={(e) => e.stopPropagation()}>
+        {/* Mobile Grab Bar */}
+        <div className="sheet-grab-bar mobile-only">
+          <div className="grab-pill"></div>
+        </div>
+
+        {/* Header */}
+        <div className="customize-modal-header">
+          <div className="header-text-block">
+            <h2 className="cust-product-title">Customize {product.name}</h2>
+          </div>
+          <button className="modal-close-btn" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+
+        <div className="customize-modal-body">
+          {/* Top Live Preview Banner */}
+          <div className="live-preview-box">
+            <div className="preview-image-container">
+              <img
+                src={getImageUrl(previewOption?.image || product.image, url)}
+                alt={previewOption ? `${product.name} — ${previewOption.name}` : product.name}
+                className="preview-base-img"
+              />
+              {!isPackage && hasMug && customText && (
+                <div className={`live-custom-text-overlay ${fontStyle.toLowerCase()}`}>
+                  <span>{customText}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="preview-meta">
+              <h3 className="product-modal-name">{product.name}</h3>
+              <p className="product-modal-price">
+                {itemPrice} <span className="currency-tag">{settings.currency}</span>
+              </p>
+              {product.description && (
+                <p className="product-modal-desc">{product.description}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Form Sections */}
+          <div className="cust-form-sections">
+            {/* One block per gift in the package */}
+            {components.map((comp) => (
+              <div key={comp.type} className={isPackage ? "gift-component-block" : ""}>
+                {isPackage && (
+                  <div className="gift-component-header">
+                    <span>{componentInfo(comp.type).icon}</span> {componentInfo(comp.type).label}
+                  </div>
+                )}
+                <GiftComponentFields
+                  comp={comp}
+                  value={choices[comp.type] || {}}
+                  onChange={(patch) => updateChoice(comp.type, patch)}
+                  url={url}
+                  currency={settings.currency}
+                  onUploadingChange={setUploadingPhoto}
+                />
+                {comp.type === "mug" && renderMugSections()}
+              </div>
+            ))}
+
+            {/* ── Delivery map section: pickup / delivery is now chosen on the Order & Pay page. ──
+                Kept for reference. To restore, remove this wrapper and un-escape the inner comment ends (star-backslash-slash). ──
+            {/* 3. Fulfillment & Delivery Location *\/}
             <div className="cust-section-box">
               <label className="cust-section-title">
                 📍 3. Fulfillment & Delivery Location
               </label>
 
-              {/* Outside Addis Ababa Notice */}
+              {/* Outside Addis Ababa Notice *\/}
               <div className="addis-delivery-notice-banner">
                 <span className="addis-notice-icon">⚠️</span>
                 <div className="addis-notice-text">
@@ -833,7 +973,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
 
               {deliveryType === "Delivery" ? (
                 <div className="delivery-calc-details">
-                  {/* Map instructions + GPS button */}
+                  {/* Map instructions + GPS button *\/}
                   <div className="map-instruction-row">
                     <p className="map-hint">
                       {hasCartDelivery ? (
@@ -854,7 +994,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                     )}
                   </div>
 
-                  {/* 🔍 Place Search Field in Picking Delivery Location */}
+                  {/* 🔍 Place Search Field in Picking Delivery Location *\/}
                   {!hasCartDelivery && (
                     <div className="place-search-container" ref={searchContainerRef}>
                       <div className="place-search-input-box">
@@ -886,7 +1026,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                         )}
                       </div>
 
-                      {/* Autocomplete Dropdown */}
+                      {/* Autocomplete Dropdown *\/}
                       {showSearchDropdown && placeSearchResults.length > 0 && (
                         <div className="place-search-dropdown">
                           {placeSearchResults.map((result, idx) => (
@@ -908,14 +1048,14 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                     </div>
                   )}
 
-                  {/* Leaflet Map Container */}
+                  {/* Leaflet Map Container *\/}
                   <div
                     ref={mapContainerRef}
                     className={`delivery-map-container ${hasCartDelivery ? "locked-map" : ""} ${validationError && !customerCoordinates ? "delivery-needs-attention" : ""}`}
                     id="delivery-map"
                   />
 
-                  {/* Map legend */}
+                  {/* Map legend *\/}
                   <div className="map-legend-row">
                     <span className="legend-dot red"></span><span>Store</span>
                     <span className="legend-dot blue"></span><span>{hasCartDelivery ? "Cart delivery point (Shared)" : "Your delivery point"}</span>
@@ -926,7 +1066,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                     )}
                   </div>
 
-                  {/* Outside Addis Alert under map if user pins outside */}
+                  {/* Outside Addis Alert under map if user pins outside *\/}
                   {isOutsideAddis && (
                     <div className="outside-addis-warning-box">
                       <span>⚠️</span>
@@ -936,7 +1076,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                     </div>
                   )}
 
-                  {/* Delivery Location / Drop-off Details (Displays resolved place name) */}
+                  {/* Delivery Location / Drop-off Details (Displays resolved place name) *\/}
                   {!hasCartDelivery && (
                     <div className="location-detail-field-wrap">
                       <div className="location-detail-header">
@@ -960,7 +1100,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                     </div>
                   )}
 
-                  {/* Distance & Fee summary */}
+                  {/* Distance & Fee summary *\/}
                   <div className="distance-fee-card">
                     <div className="metric-col">
                       <span className="metric-label">Store Location:</span>
@@ -999,7 +1139,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                   <p className="pickup-note">No delivery charge. Pick up your custom printed order directly from our store in Addis Ababa.</p>
                 </div>
               )}
-            </div>
+            </div>*/}
 
           </div>
         </div>
@@ -1013,6 +1153,8 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                 {itemPrice} <span className="currency-unit">{settings.currency}</span>
               </span>
             </div>
+            <span className="prepay-settle-hint">🚚 Pickup or delivery & 💳 prepayment (ቀብድ) are chosen at Order & Pay</span>
+            {/* Previous per-item delivery hints (delivery is chosen at checkout now)
             {hasCartDelivery ? (
               <span className="prepay-settle-hint">
                 🚚 Delivery fee ({cartDeliveryInfo.deliveryFee} {settings.currency}) & Prepayment settled at checkout
@@ -1024,6 +1166,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
             ) : (
               <span className="prepay-settle-hint">💳 Prepayment (ቀብድ) settled at checkout</span>
             )}
+            */}
           </div>
 
           {validationError && (
@@ -1038,6 +1181,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
               type="button"
               className="btn-add-cart"
               onClick={() => handleAddToCart(false)}
+              disabled={uploadingPhoto}
             >
               Add to Cart
             </button>
@@ -1045,13 +1189,28 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
               type="button"
               className="btn-proceed-checkout"
               onClick={() => handleAddToCart(true)}
+              disabled={uploadingPhoto}
             >
               Order & Pay →
             </button>
           </div>
         </div>
 
-        {/* Single Delivery Location Conflict Modal */}
+        {/* Preview of the order before going to Order & Pay */}
+        {previewItem && (
+          <OrderPreview
+            item={previewItem}
+            giftPhotos={Object.fromEntries(components.filter((c) => c.image).map((c) => [c.type, c.image]))}
+            url={url}
+            currency={settings.currency}
+            onEdit={() => setPreviewItem(null)}
+            onConfirm={confirmPreview}
+          />
+        )}
+
+        {/* ── Single delivery location conflict modal: no longer needed, delivery is chosen once at checkout.
+            Kept for reference. To restore, remove this wrapper and un-escape the inner comment ends (star-backslash-slash). ──
+        {/* Single Delivery Location Conflict Modal *\/}
         {showLocationConflictModal && (
           <div className="conflict-modal-overlay" onClick={() => setShowLocationConflictModal(false)}>
             <div className="conflict-modal-card fade-in" onClick={(e) => e.stopPropagation()}>
@@ -1120,7 +1279,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
               </div>
             </div>
           </div>
-        )}
+        )}*/}
       </div>
     </div>,
     document.body

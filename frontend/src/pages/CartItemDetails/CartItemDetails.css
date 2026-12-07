@@ -705,3 +705,30 @@
   cursor: pointer;
 }
 
+
+/* ===== Read-only gift personalisation ===== */
+.personalisation-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.personalisation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.personalisation-label {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.personalisation-photo {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}

@@ -7,85 +7,31 @@ import { useNavigate, Link } from "react-router-dom";
 import BankLogo, { getPaymentProviderInfo } from "../../components/BankLogos/BankLogos";
 import { searchAddisPlaces } from "../../utils/geocoding";
 import { sanitizePhoneInput, isValidEthiopianPhone } from "../../utils/phone";
+import { getAvailableDates, describeDate, formatDateLong } from "../../utils/schedule";
+import { describeComponents } from "../../utils/itemTypes";
+import PhotoUpload from "../../components/CustomizeModal/PhotoUpload";
 
-const getImageMimeType = (file) => {
-  if (file && file.type && file.type.startsWith("image/") && file.type !== "image/octet-stream") {
-    return file.type;
+// Short personalisation summary of a cart / order item, one part per gift in the package
+const personalisationSummary = (item) => describeComponents(item).join(" | ");
+
+// What to type in the payment reference field for each kind of account
+const referenceHintFor = (provider = "") => {
+  if (/telebirr/i.test(provider)) {
+    return {
+      placeholder: "e.g. CHQ0FJ403O",
+      hint: "The transaction number from your Telebirr SMS, or the receipt link. Checked instantly."
+    };
   }
-  const name = (file && file.name) || "";
-  const ext = name.split(".").pop().toLowerCase();
-  const mimeMap = {
-    jpg: "image/jpeg",
-    jpeg: "image/jpeg",
-    png: "image/png",
-    webp: "image/webp",
-    gif: "image/gif",
-    bmp: "image/bmp",
-    svg: "image/svg+xml",
-    jfif: "image/jpeg",
-    heic: "image/heic",
-    heif: "image/heif"
+  if (/\bcbe\b|commercial bank/i.test(provider)) {
+    return {
+      placeholder: "e.g. https://mbreciept.cbe.com.et/... or FT24123ABC12",
+      hint: "The receipt link from your CBE SMS, or the FT reference. Checked instantly."
+    };
+  }
+  return {
+    placeholder: "e.g. transaction / reference number",
+    hint: "The transaction reference from your bank receipt. The store confirms it shortly."
   };
-  return mimeMap[ext] || "image/jpeg";
-};
-
-const generateProofPreview = (file) => {
-  return new Promise((resolve) => {
-    const mimeType = getImageMimeType(file);
-    const reader = new FileReader();
-
-    reader.onload = (ev) => {
-      let rawData = ev.target?.result;
-      if (typeof rawData !== "string") {
-        resolve("");
-        return;
-      }
-      if (!rawData.startsWith("data:image/")) {
-        rawData = rawData.replace(/^data:[^;]*;base64,/, `data:${mimeType};base64,`);
-      }
-
-      // Scale via canvas to optimize preview memory if large
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 1200;
-          let w = img.width || 800;
-          let h = img.height || 600;
-          if (w > maxDim || h > maxDim) {
-            if (w > h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
-          const outMime = mimeType.includes("png") ? "image/png" : "image/jpeg";
-          const optimized = canvas.toDataURL(outMime, 0.9);
-          resolve(optimized || rawData);
-        } catch (e) {
-          resolve(rawData);
-        }
-      };
-
-      img.onerror = () => {
-        resolve(rawData);
-      };
-
-      img.src = rawData;
-    };
-
-    reader.onerror = () => {
-      resolve("");
-    };
-
-    reader.readAsDataURL(file);
-  });
 };
 
 const PlaceOrder = () => {
@@ -100,8 +46,16 @@ const PlaceOrder = () => {
     getTotalCartAmount,
     getTotalItemCount,
     computePrepayment,
+    getDeliveryLocations,
     settings
   } = useContext(StoreContext);
+
+  // Pickup or delivery, chosen here for the whole order
+  const [deliveryType, setDeliveryType] = useState("");
+  const [deliveryLocationId, setDeliveryLocationId] = useState("");
+  const deliveryLocations = getDeliveryLocations();
+  const selectedLocation = deliveryLocations.find((loc) => String(loc._id) === deliveryLocationId) || null;
+  const availableDates = getAvailableDates(deliveryType);
 
 
   // Customer Information
@@ -146,24 +100,28 @@ const PlaceOrder = () => {
   };
 
   const [notes, setNotes] = useState("");
+  // Same-day urgent orders are switched off (the earliest pickup is tomorrow); kept for the commented-out UI
   const [isUrgent, setIsUrgent] = useState(false);
 
-  // Payment Selection & Proof Upload
+  // Payment Selection & Transaction Reference
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [selectedPaymentAccount, setSelectedPaymentAccount] = useState("");
-  const [paymentProofFile, setPaymentProofFile] = useState(null);
-  const [paymentProofPreview, setPaymentProofPreview] = useState("");
-  const [proofLoading, setProofLoading] = useState(false);
-  const [zoomProof, setZoomProof] = useState(null);
+  const [paymentReference, setPaymentReference] = useState("");
+  // Proof of payment: "reference" (transaction ID, checked instantly) or "screenshot" (checked by the store)
+  const [proofMode, setProofMode] = useState("reference");
+  const [paymentProof, setPaymentProof] = useState("");
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
 
   // State after successful submission
   const [submittedOrder, setSubmittedOrder] = useState(null);
+  const [submittedPaymentStatus, setSubmittedPaymentStatus] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const subtotal = getCartSubtotal();
-  const deliveryFee = getCartDeliveryFee();
+  // const deliveryFee = getCartDeliveryFee();
+  const deliveryFee = deliveryType === "Delivery" ? Number(selectedLocation?.price) || 0 : 0;
   const configuredUrgentFee = settings.urgentFee !== undefined ? settings.urgentFee : 100;
   const urgentFee = isUrgent ? configuredUrgentFee : 0;
   const total = subtotal + deliveryFee + urgentFee;
@@ -235,10 +193,18 @@ const PlaceOrder = () => {
   );
   const remainingBalance = Math.max(0, total - prepaymentAmount);
 
-  // Determine delivery type from cart
-  const deliveryType = cartDeliveryInfo?.deliveryType || (cartItems.some((i) => i.deliveryType === "Delivery") ? "Delivery" : "Pickup");
+  // Determine delivery type from cart (map delivery; now chosen on this page)
+  // const deliveryType = cartDeliveryInfo?.deliveryType || (cartItems.some((i) => i.deliveryType === "Delivery") ? "Delivery" : "Pickup");
 
-  // Pre-fill location and coordinates if any in cart
+  const handleChooseDeliveryType = (type) => {
+    setDeliveryType(type);
+    // Keep the chosen date only if it is still allowed for the new choice
+    if (deliveryDate && !getAvailableDates(type).includes(deliveryDate)) {
+      setDeliveryDate("");
+    }
+  };
+
+  /* Pre-fill location and coordinates from the map delivery flow (no longer used)
   useEffect(() => {
     if (cartDeliveryInfo?.customerLocation && cartDeliveryInfo.customerLocation !== "Store Pickup") {
       setDeliveryAddress(cartDeliveryInfo.customerLocation);
@@ -258,6 +224,7 @@ const PlaceOrder = () => {
       }
     }
   }, [cartDeliveryInfo, cartItems]);
+  */
 
   // Set default payment method once settings load
   useEffect(() => {
@@ -285,41 +252,6 @@ const PlaceOrder = () => {
     setTimeout(() => setCopiedRef(false), 2500);
   };
 
-  // Payment Screenshot Upload Handler (instant preview + guaranteed crash-proof compact rendering)
-  const handleProofChange = async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-
-    if (file.size > 15 * 1024 * 1024) {
-      toast.error("Screenshot exceeds 15MB limit. Please choose a smaller image.");
-      return;
-    }
-
-    const isImage = (file.type && file.type.startsWith("image/")) ||
-      /\.(jpe?g|png|webp|gif|svg|bmp|jfif|heic|heif)$/i.test(file.name);
-    if (!isImage) {
-      toast.error("Please upload an image screenshot (JPEG, PNG, WEBP).");
-      return;
-    }
-
-    setPaymentProofFile(file);
-    setProofLoading(true);
-
-    try {
-      const preview = await generateProofPreview(file);
-      if (preview) {
-        setPaymentProofPreview(preview);
-      } else {
-        toast.error("Could not preview this image format. Please select a standard image.");
-      }
-    } catch (err) {
-      console.error("Preview error:", err);
-      toast.error("Failed to load image preview.");
-    } finally {
-      setProofLoading(false);
-    }
-  };
-
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
 
@@ -338,56 +270,69 @@ const PlaceOrder = () => {
       return;
     }
 
+    if (!deliveryType) {
+      toast.error("Please choose store pickup or delivery");
+      return;
+    }
+
+    if (deliveryType === "Delivery" && !selectedLocation) {
+      toast.error("Please choose your delivery location");
+      return;
+    }
+
     if (!deliveryDate) {
       toast.error(`Please select your ${deliveryType === "Pickup" ? "pickup" : "delivery"} date`);
       return;
     }
 
-    if (deliveryType === "Delivery" && !deliveryAddress.trim()) {
-      toast.error("Please provide your delivery address or area");
+    // if (deliveryType === "Delivery" && !deliveryAddress.trim()) {
+    //   toast.error("Please provide your delivery address or area");
+    //   return;
+    // }
+
+    if (uploadingProof) {
+      toast.error("Please wait for your screenshot to finish uploading");
       return;
     }
-
-    if (!paymentProofFile) {
-      toast.error("Please upload your transfer screenshot (Proof of Payment)");
+    if (proofMode === "reference" && !paymentReference.trim()) {
+      toast.error("Please enter the transaction ID or receipt link of your payment");
+      return;
+    }
+    if (proofMode === "screenshot" && !paymentProof) {
+      toast.error("Please upload a screenshot of your payment");
       return;
     }
 
     setSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append("customerName", customerName.trim());
-      formData.append("customerPhone", customerPhone.trim());
-      formData.append("secondaryPhone", customerSecondaryPhone.trim());
-      formData.append("customerEmail", "");
-      formData.append("deliveryType", deliveryType);
-      formData.append("deliveryDate", deliveryDate);
-      formData.append("deliveryAddress", deliveryAddress.trim());
-      const coords = customerCoordinates || cartDeliveryInfo?.customerCoordinates || cartItems[0]?.customerCoordinates || null;
-      if (coords && coords.lat && coords.lng) {
-        formData.append("customerCoordinates", JSON.stringify(coords));
-      }
-      formData.append("distanceKm", cartDeliveryInfo?.distanceKm || cartItems[0]?.distanceKm || 0);
-      formData.append("deliveryFee", deliveryFee);
-      formData.append("isUrgent", isUrgent);
-      formData.append("urgentFee", urgentFee);
-      formData.append("subtotal", subtotal);
-      formData.append("totalAmount", total);
-      formData.append("prepaymentAmount", prepaymentAmount);
-      formData.append("paymentMethod", selectedPaymentMethod);
-      formData.append("paymentAccount", selectedPaymentAccount);
-      formData.append("notes", notes.trim());
-      formData.append("paymentProof", paymentProofFile);
-      formData.append("items", JSON.stringify(cartItems));
-
-      const res = await axios.post(`${url}/api/order/submit`, formData);
+      // const coords = customerCoordinates || cartDeliveryInfo?.customerCoordinates || cartItems[0]?.customerCoordinates || null;
+      const res = await axios.post(`${url}/api/order/submit`, {
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        secondaryPhone: customerSecondaryPhone.trim(),
+        customerEmail: "",
+        deliveryType,
+        deliveryDate,
+        deliveryLocationId: deliveryType === "Delivery" ? deliveryLocationId : "",
+        deliveryAddress: deliveryType === "Delivery" ? deliveryAddress.trim() : "",
+        // customerCoordinates: coords && coords.lat && coords.lng ? coords : undefined,
+        // distanceKm: cartDeliveryInfo?.distanceKm || cartItems[0]?.distanceKm || 0,
+        // isUrgent,
+        paymentMethod: selectedPaymentMethod,
+        paymentAccount: selectedPaymentAccount,
+        paymentReference: proofMode === "reference" ? paymentReference.trim() : "",
+        paymentProof: proofMode === "screenshot" ? paymentProof : "",
+        notes: notes.trim(),
+        items: cartItems
+      });
       if (res.data.success) {
         setSubmittedOrder(res.data.order);
+        setSubmittedPaymentStatus(res.data.paymentStatus || "");
         if (res.data.order?.orderNumber) {
           localStorage.setItem("aura_last_order", res.data.order.orderNumber);
         }
         clearCart();
-        toast.success("Order placed successfully! Admin will verify your transfer proof.");
+        toast.success(res.data.message || "Order placed successfully!");
       } else {
         toast.error(res.data.message || "Failed to submit order");
       }
@@ -409,7 +354,9 @@ const PlaceOrder = () => {
         <div className="success-badge-icon">🎉</div>
         <h1 className="success-main-title">Order Submitted Successfully!</h1>
         <p className="success-subtitle">
-          Your payment screenshot has been attached and submitted for verification & custom printing.
+          {submittedPaymentStatus === "verified"
+            ? "✅ Your payment has been confirmed, and your order is going into custom printing."
+            : "Your payment proof has been received. The store will confirm it shortly and start custom printing."}
         </p>
 
         {/* Urgent Call-To-Action Banner */}
@@ -459,13 +406,17 @@ const PlaceOrder = () => {
             )}
             <div className="receipt-meta-item">
               <span className="meta-label">Fulfillment</span>
-              <strong className="meta-val">{submittedOrder.deliveryType}</strong>
+              <strong className="meta-val">
+                {submittedOrder.deliveryType === "Pickup"
+                  ? "🏬 Store Pickup"
+                  : `🚚 Delivery${submittedOrder.deliveryLocation?.name ? ` — ${submittedOrder.deliveryLocation.name}` : ""}`}
+              </strong>
             </div>
             {submittedOrder.deliveryDate && (
               <div className="receipt-meta-item">
                 <span className="meta-label">Target Date</span>
                 <strong className="meta-val highlight" style={{ color: isSubmittedUrgent ? "#b45309" : "#d97706" }}>
-                  {isSubmittedUrgent ? "⚡ Today (Same-Day Express)" : `📅 ${submittedOrder.deliveryDate}`}
+                  {isSubmittedUrgent ? "⚡ Today (Same-Day Express)" : `📅 ${formatDateLong(submittedOrder.deliveryDate)}`}
                 </strong>
               </div>
             )}
@@ -498,6 +449,9 @@ const PlaceOrder = () => {
                   <strong>{item.name}</strong>
                   {item.customText && (
                     <span className="receipt-print-tag">✍️ Written Name: "{item.customText}"</span>
+                  )}
+                  {personalisationSummary(item) && (
+                    <span className="receipt-print-tag">{personalisationSummary(item)}</span>
                   )}
                 </div>
                 <span>{item.price * item.quantity} {settings.currency}</span>
@@ -552,7 +506,7 @@ const PlaceOrder = () => {
       <div className="checkout-header">
         <h1 className="page-heading">Pre-Payment & Order Submission</h1>
         <p className="page-subheading">
-          Complete transfer to any of our official accounts, attach your payment screenshot, and submit for fulfillment
+          Complete transfer to any of our official accounts, enter the transaction ID or upload a screenshot, and submit for fulfillment
         </p>
       </div>
 
@@ -607,6 +561,107 @@ const PlaceOrder = () => {
                 </div>
               </div>
 
+              {/* 🏬 Pickup or 🚚 Delivery for the whole order */}
+              <div className="form-group">
+                <label className="form-label">How would you like to get your order? <span className="label-req">*</span></label>
+                <div className="fulfillment-choice-row">
+                  <button
+                    type="button"
+                    className={`fulfillment-choice ${deliveryType === "Pickup" ? "active" : ""}`}
+                    onClick={() => handleChooseDeliveryType("Pickup")}
+                  >
+                    <span className="fulfillment-choice-icon">🏬</span>
+                    <span className="fulfillment-choice-title">Store Pickup</span>
+                    <span className="fulfillment-choice-sub">Free • from tomorrow</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`fulfillment-choice ${deliveryType === "Delivery" ? "active" : ""}`}
+                    onClick={() => handleChooseDeliveryType("Delivery")}
+                    disabled={deliveryLocations.length === 0}
+                    title={deliveryLocations.length === 0 ? "Delivery is not available right now" : ""}
+                  >
+                    <span className="fulfillment-choice-icon">🚚</span>
+                    <span className="fulfillment-choice-title">Delivery</span>
+                    <span className="fulfillment-choice-sub">
+                      {deliveryLocations.length === 0 ? "Not available right now" : "Tuesdays & Fridays"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {deliveryType === "Pickup" && (
+                <div className="pickup-address-note">
+                  📍 <strong>Pickup at:</strong> {settings.storeAddress}
+                </div>
+              )}
+
+              {deliveryType === "Delivery" && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Delivery Location <span className="label-req">*</span></label>
+                    <div className="location-choice-grid">
+                      {deliveryLocations.map((loc) => (
+                        <button
+                          key={loc._id}
+                          type="button"
+                          className={`location-choice ${deliveryLocationId === String(loc._id) ? "active" : ""}`}
+                          onClick={() => setDeliveryLocationId(String(loc._id))}
+                        >
+                          <span className="location-choice-name">📍 {loc.name}</span>
+                          <span className="location-choice-price">{loc.price} {settings.currency}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* House / landmark details: removed from checkout (kept for reference)
+                  <div className="form-group">
+                    <label className="form-label">House / Landmark Details (Optional)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. next to Edna Mall, House #142"
+                      value={deliveryAddress}
+                      maxLength={300}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                    />
+                  </div>
+                  */}
+                </>
+              )}
+
+              {deliveryType && (
+                <div className="form-group">
+                  <label className="form-label">
+                    📅 {deliveryType === "Pickup" ? "Pickup Date" : "Delivery Date"} <span className="label-req">*</span>
+                  </label>
+                  <div className="date-chip-row">
+                    {availableDates.map((date) => {
+                      const d = describeDate(date);
+                      return (
+                        <button
+                          key={date}
+                          type="button"
+                          className={`date-chip ${deliveryDate === date ? "active" : ""}`}
+                          onClick={() => setDeliveryDate(date)}
+                        >
+                          <span className="date-chip-weekday">{d.weekday}</span>
+                          <span className="date-chip-day">{d.day}</span>
+                          <span className="date-chip-month">{d.month}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="field-hint">
+                    {deliveryType === "Pickup"
+                      ? "Pickup is available from tomorrow onwards."
+                      : "We deliver on Tuesdays and Fridays."}
+                  </span>
+                </div>
+              )}
+
+              {/* ── Previous date picker + map-based address (replaced by the pickup / delivery choice above). Kept for reference. ──
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">
@@ -682,7 +737,10 @@ const PlaceOrder = () => {
                 )}
               </div>
 
-              {/* ⚡ Urgent Same-Day Order Toggle Card - positioned directly under the pickup/delivery date */}
+              */}
+
+              {/* ── Urgent same-day order card: switched off, the earliest pickup is tomorrow. Kept for reference. ──
+              {/* ⚡ Urgent Same-Day Order Toggle Card - positioned directly under the pickup/delivery date *\/}
               <div className={`urgent-order-card ${isUrgent ? "active" : ""}`}>
                 <div className="urgent-toggle-top">
                   <label className="urgent-checkbox-label">
@@ -710,7 +768,7 @@ const PlaceOrder = () => {
                   </label>
                 </div>
 
-                {/* Important recommendation to call seller */}
+                {/* Important recommendation to call seller *\/}
                 {isUrgent && (
                   <div className="urgent-call-recommendation">
                     <div className="rec-header">
@@ -727,6 +785,8 @@ const PlaceOrder = () => {
                   </div>
                 )}
               </div>
+
+              */}
 
               <div className="form-group">
                 <label className="form-label">Order Notes / Printing Instructions (Optional)</label>
@@ -754,10 +814,10 @@ const PlaceOrder = () => {
                 <div className="prepay-sum-card deposit-now">
                   <span className="sum-label">✅ Prepayment Amount (To Transfer Now)</span>
                   <strong className="sum-amount">{prepaymentAmount} {settings.currency}</strong>
-                  <span className="sum-desc">Upload screenshot below</span>
+                  <span className="sum-desc">Enter the transaction ID below</span>
                 </div>
                 <div className="prepay-sum-card balance-later">
-                  <span className="sum-label">📦 Remaining Balance (on {deliveryType})</span>
+                  <span className="sum-label">📦 Remaining Balance (on {deliveryType || "Pickup / Delivery"})</span>
                   <strong className="sum-amount">{remainingBalance} {settings.currency}</strong>
                   <span className="sum-desc">Collect upon handover</span>
                 </div>
@@ -855,7 +915,7 @@ const PlaceOrder = () => {
           </div>
         </div>
 
-        {/* Right Column: Upload Proof & Final Submission */}
+        {/* Right Column: Payment Reference & Final Submission */}
         <div className="checkout-right-col">
           {/* Order Summary Box */}
           <div className="checkout-summary-box aura-glass">
@@ -873,6 +933,9 @@ const PlaceOrder = () => {
                         ✨ {item.selectedStickers.map((s) => s.name).join(", ")}
                       </span>
                     )}
+                    {personalisationSummary(item) && (
+                      <span className="summary-stickers-text">{personalisationSummary(item)}</span>
+                    )}
                   </div>
                   <span className="item-line-price">
                     {item.price * item.quantity} {settings.currency}
@@ -887,7 +950,11 @@ const PlaceOrder = () => {
                 <span>{subtotal} {settings.currency}</span>
               </div>
               <div className="total-detail-line">
-                <span>Delivery Fee ({deliveryType}):</span>
+                <span>
+                  {deliveryType === "Delivery"
+                    ? `Delivery Fee${selectedLocation ? ` (${selectedLocation.name})` : ""}:`
+                    : deliveryType === "Pickup" ? "Store Pickup:" : "Delivery Fee:"}
+                </span>
                 <span>{deliveryFee > 0 ? `${deliveryFee} ${settings.currency}` : "0 " + settings.currency}</span>
               </div>
               {isUrgent && (
@@ -909,7 +976,7 @@ const PlaceOrder = () => {
                     <span className="prepay-now-val">{prepaymentAmount} {settings.currency}</span>
                   </div>
                   <div className="total-detail-line remaining-line">
-                    <span>🕒 Remaining on {deliveryType}:</span>
+                    <span>🕒 Remaining on {deliveryType || "Pickup / Delivery"}:</span>
                     <span className="remaining-now-val">{remainingBalance} {settings.currency}</span>
                   </div>
                 </>
@@ -917,110 +984,87 @@ const PlaceOrder = () => {
             </div>
           </div>
 
-          {/* Payment Proof Upload Card */}
+          {/* Payment Reference Card */}
           <div className="payment-proof-card aura-glass">
             <div className="proof-header">
-              <h3 className="proof-title">🧾 Upload Payment Screenshot</h3>
+              <h3 className="proof-title">🧾 Proof of Payment</h3>
               <span className="label-req">* Required</span>
             </div>
+
+            {/* How the customer proves the payment */}
+            <div className="proof-mode-toggle" role="tablist">
+              <button
+                type="button"
+                className={`proof-mode-btn ${proofMode === "reference" ? "active" : ""}`}
+                onClick={() => setProofMode("reference")}
+              >
+                🔢 Transaction ID
+              </button>
+              <button
+                type="button"
+                className={`proof-mode-btn ${proofMode === "screenshot" ? "active" : ""}`}
+                onClick={() => setProofMode("screenshot")}
+              >
+                📸 Screenshot
+              </button>
+            </div>
+
             <p className="proof-desc">
-              Attach screenshot confirming transfer of <strong>{prepaymentAmount} {settings.currency}</strong> to {selectedPaymentMethod || "Aura"} (&lt; 10MB)
+              After transferring <strong>{prepaymentAmount} {settings.currency}</strong> to {selectedPaymentMethod || "Aura"},{" "}
+              {proofMode === "reference"
+                ? "paste the transaction ID or receipt link from your confirmation SMS"
+                : "upload a screenshot of the payment confirmation"}
             </p>
 
-            <div className={`proof-dropzone ${paymentProofPreview ? "has-preview" : ""}`}>
-              <input
-                type="file"
-                id="payment-proof-input"
-                accept="image/*,.jpg,.jpeg,.png,.webp,.jfif,.heic,.heif"
-                onChange={handleProofChange}
-                style={{ display: "none" }}
-              />
+            {proofMode === "screenshot" && (
+              <div className="form-group">
+                <PhotoUpload
+                  value={paymentProof}
+                  onChange={setPaymentProof}
+                  url={url}
+                  endpoint="/api/order/upload-payment-proof"
+                  emptyText="Tap to upload your payment screenshot"
+                  onUploadingChange={setUploadingProof}
+                />
+                <span className="field-hint">
+                  The amount, date and transaction number must be visible. The store checks it and confirms your order shortly.
+                </span>
+              </div>
+            )}
 
-              {paymentProofPreview ? (
-                <div className="proof-preview-wrapper">
-                  <div className="proof-preview-container">
-                    <img
-                      src={paymentProofPreview}
-                      alt="Payment Transfer Proof"
-                      className="proof-img-tag"
-                      onClick={() => setZoomProof(paymentProofPreview)}
-                      title="Click to view full size"
-                    />
-                    <div className="proof-view-hint" onClick={() => setZoomProof(paymentProofPreview)}>
-                      <span>🔍 Tap image to view full</span>
-                    </div>
-                    {paymentProofFile && (
-                      <div className="proof-file-badge">
-                        📎 {paymentProofFile.name} ({(paymentProofFile.size / 1024 / 1024).toFixed(2)} MB)
-                      </div>
-                    )}
-                  </div>
-                  <div className="proof-preview-actions">
-                    <label htmlFor="payment-proof-input" className="btn-change-proof">
-                      🔄 Change Screenshot
-                    </label>
-                    <button
-                      type="button"
-                      className="btn-remove-proof"
-                      onClick={() => {
-                        setPaymentProofFile(null);
-                        setPaymentProofPreview("");
-                      }}
-                    >
-                      ✕ Remove
-                    </button>
-                  </div>
-                </div>
-              ) : proofLoading ? (
-                <div className="proof-loading-box">
-                  <div className="proof-loading-spinner"></div>
-                  <span className="proof-loading-text">Loading screenshot preview...</span>
-                </div>
-              ) : (
-                <label htmlFor="payment-proof-input" className="proof-dropzone-label">
-                  <div className="proof-empty-container">
-                    <span className="proof-icon">📷</span>
-                    <strong className="proof-upload-title">Click to Upload Transfer Screenshot</strong>
-                    <span className="proof-upload-sub">Supports JPG, PNG, WEBP (&lt; 15MB)</span>
-                  </div>
-                </label>
-              )}
+            {proofMode === "reference" && (
+            <div className="form-group">
+              <input
+                type="text"
+                className="form-input"
+                placeholder={referenceHintFor(selectedPaymentMethod).placeholder}
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(e.target.value)}
+                maxLength={300}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                required
+              />
+              <span className="field-hint">{referenceHintFor(selectedPaymentMethod).hint}</span>
             </div>
+            )}
 
             <button
               type="submit"
               className="btn-submit-order"
-              disabled={submitting}
+              disabled={submitting || uploadingProof}
             >
-              {submitting ? "Submitting Order..." : `Submit Order — Pay ቀብድ ${prepaymentAmount} ${settings.currency} Now`}
+              {submitting ? "Checking payment & submitting..." : `Submit Order — Pay ቀብድ ${prepaymentAmount} ${settings.currency} Now`}
             </button>
 
             <p className="instant-verification-note">
-              🔒 Once submitted, your order will be verified and prepared for fulfillment immediately.
+              🔒 Telebirr and CBE payments are checked against the official receipt as soon as you submit.
             </p>
           </div>
         </div>
       </form>
 
-      {/* Lightbox Modal for Payment Proof Screenshot Preview */}
-      {zoomProof && (
-        <div className="proof-zoom-backdrop" onClick={() => setZoomProof(null)}>
-          <div className="proof-zoom-content" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="proof-zoom-close"
-              onClick={() => setZoomProof(null)}
-              aria-label="Close"
-            >
-              ✕
-            </button>
-            <img src={zoomProof} alt="Payment Transfer Proof" className="proof-zoom-img" />
-            <div className="proof-zoom-footer">
-              <span>{paymentProofFile?.name || "Payment Transfer Proof"}</span>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

@@ -1,10 +1,12 @@
 import React, { useContext } from "react";
 import "./FoodItem.css";
 import { StoreContext } from "../../context/StoreContext";
+import { componentsOf, componentInfo } from "../../utils/itemTypes";
 
 const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
   const { url, getImageUrl } = useContext(StoreContext);
 
+  const contents = componentsOf(product);
   const imageSrc = getImageUrl ? getImageUrl(product.image, url) : (product.image?.startsWith("http") ? product.image : `${url}/images/${product.image}`);
 
   return (
@@ -31,18 +33,32 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
           </span>
         </div>
 
+        {/* What's inside the gift package */}
+        {contents.length > 1 && (
+          <div className="package-contents-row">
+            <span className="package-contents-label">🎁 Includes:</span>
+            {contents.map((c) => (
+              <span key={c.type} className="package-contents-chip">
+                {componentInfo(c.type).icon} {componentInfo(c.type).label}
+              </span>
+            ))}
+          </div>
+        )}
+
         {product.description ? (
           <p className="client-product-desc">{product.description}</p>
         ) : (
           <p className="client-product-desc muted">Custom lettering and sticker options available</p>
         )}
 
+        {/* "N Stickers Available" badge: removed from the card (kept for reference)
         {product.stickers && product.stickers.length > 0 && (
           <div className="stickers-indicator">
             <span className="stickers-icon">✨</span>
             <span>{product.stickers.length} Stickers Available</span>
           </div>
         )}
+        */}
 
         <button
           type="button"

@@ -90,7 +90,7 @@ export function getImageUrl(image, baseUrl) {
 }
 
 const StoreContextProvider = (props) => {
-  const url = import.meta.env.VITE_BACKEND_URL || "http://localhost:4000";
+  const url = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
   const [food_list, setFoodList] = useState([]);
   const [stickers_list, setStickersList] = useState([]);
   const [settings, setSettings] = useState({
@@ -116,14 +116,21 @@ const StoreContextProvider = (props) => {
     }
   });
 
-  // Single delivery location for the entire cart/order
+  // Single map delivery location for the entire cart/order. Pickup / delivery is now chosen
+  // at checkout, so this stays empty; a location saved by the old map flow is discarded.
+  // const [cartDeliveryInfo, setCartDeliveryInfo] = useState(() => {
+  //   try {
+  //     const saved = localStorage.getItem("aura_cart_delivery_info");
+  //     return saved ? JSON.parse(saved) : null;
+  //   } catch (e) {
+  //     return null;
+  //   }
+  // });
   const [cartDeliveryInfo, setCartDeliveryInfo] = useState(() => {
     try {
-      const saved = localStorage.getItem("aura_cart_delivery_info");
-      return saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      return null;
-    }
+      localStorage.removeItem("aura_cart_delivery_info");
+    } catch (e) {}
+    return null;
   });
 
   // Save cart to local storage whenever it changes
@@ -198,6 +205,8 @@ const StoreContextProvider = (props) => {
   const addCustomizedItemToCart = (itemPayload) => {
     const cartItemId = `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
+    // Map delivery per cart is replaced by choosing pickup / delivery at checkout.
+    /*
     // Determine the single delivery location to enforce for this cart
     let activeDelivery = cartDeliveryInfo;
     if (!activeDelivery || cartItems.length === 0) {
@@ -212,6 +221,7 @@ const StoreContextProvider = (props) => {
       };
       setCartDeliveryInfo(activeDelivery);
     }
+    */
 
     const newItem = {
       cartItemId,
@@ -220,15 +230,17 @@ const StoreContextProvider = (props) => {
       price: itemPayload.price,
       image: itemPayload.image,
       quantity: itemPayload.quantity || 1,
+      basePrice: itemPayload.basePrice ?? itemPayload.price,
       customText: itemPayload.customText || "",
       selectedStickers: itemPayload.selectedStickers || [],
-      // Inherit single shared delivery location for this cart
-      deliveryType: activeDelivery.deliveryType,
-      distanceKm: activeDelivery.distanceKm,
-      deliveryFee: activeDelivery.deliveryFee,
-      customerLocation: activeDelivery.customerLocation,
-      customerCoordinates: activeDelivery.customerCoordinates,
-      routeDuration: activeDelivery.routeDuration,
+      components: itemPayload.components || [],
+      // Inherit single shared delivery location for this cart (map delivery, no longer used)
+      // deliveryType: activeDelivery.deliveryType,
+      // distanceKm: activeDelivery.distanceKm,
+      // deliveryFee: activeDelivery.deliveryFee,
+      // customerLocation: activeDelivery.customerLocation,
+      // customerCoordinates: activeDelivery.customerCoordinates,
+      // routeDuration: activeDelivery.routeDuration,
     };
 
     setCartItems((prev) => [...prev, newItem]);
@@ -299,12 +311,17 @@ const StoreContextProvider = (props) => {
     return cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
   };
 
-  // Delivery fee is applied once to the entire cart
-  const getCartDeliveryFee = () => {
-    if (cartItems.length === 0) return 0;
-    if (cartDeliveryInfo?.deliveryType === "Pickup") return 0;
-    return cartDeliveryInfo?.deliveryFee || 0;
-  };
+  // Delivery fee is applied once to the entire cart. It now depends on the location picked
+  // at checkout, so the cart itself carries no fee.
+  // const getCartDeliveryFee = () => {
+  //   if (cartItems.length === 0) return 0;
+  //   if (cartDeliveryInfo?.deliveryType === "Pickup") return 0;
+  //   return cartDeliveryInfo?.deliveryFee || 0;
+  // };
+  const getCartDeliveryFee = () => 0;
+
+  // Delivery locations customers can choose at checkout
+  const getDeliveryLocations = () => (settings.deliveryLocations || []).filter((loc) => loc.active !== false);
 
   const getTotalCartAmount = () => {
     return getCartSubtotal() + getCartDeliveryFee();
@@ -366,6 +383,7 @@ const StoreContextProvider = (props) => {
     clearCart,
     getCartSubtotal,
     getCartDeliveryFee,
+    getDeliveryLocations,
     getTotalCartAmount,
     getTotalItemCount,
     calculateDistanceToStore,

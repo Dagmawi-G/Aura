@@ -2,6 +2,7 @@ import React, { useContext } from "react";
 import "./Cart.css";
 import { StoreContext, getImageUrl } from "../../context/StoreContext";
 import { useNavigate, Link } from "react-router-dom";
+import { componentsOf, describeComponents, componentPhotos } from "../../utils/itemTypes";
 
 const Cart = () => {
   const {
@@ -42,11 +43,12 @@ const Cart = () => {
       <div className="cart-page-header">
         <h1 className="page-heading">Your Custom Order Cart</h1>
         <p className="page-subheading">
-          Review your items, written name, selected stickers, and delivery details
+          Review your items and personalisation. Pickup or delivery is chosen at checkout.
         </p>
       </div>
 
-      {/* Single Delivery Destination Card for Entire Cart */}
+      {/* Single Delivery Destination Card for Entire Cart (map delivery; delivery is chosen at Order & Pay now,
+          so cartDeliveryInfo is no longer set and this banner stays hidden) */}
       {cartDeliveryInfo && (
         <div className="cart-destination-banner aura-glass">
           <div className="dest-banner-top">
@@ -154,15 +156,30 @@ const Cart = () => {
                   </button>
                 </div>
 
-                {/* Written Name Tag */}
-                {item.customText ? (
+                {/* Gift personalisation, one line per gift in the package */}
+                {describeComponents(item).map((line, li) => (
+                  <div key={li} className="cart-custom-print">
+                    <span className="print-text">{line}</span>
+                  </div>
+                ))}
+                {componentPhotos(item).length > 0 && (
+                  <div className="cart-custom-print">
+                    <span className="print-label">📷 Photos:</span>
+                    {componentPhotos(item).map((c) => (
+                      <img key={c.type} src={getImageUrl(c.uploadedImage, url)} alt={`Photo for ${c.type}`} className="cart-photo-thumb" />
+                    ))}
+                  </div>
+                )}
+
+                {/* Written Name Tag (mugs) */}
+                {componentsOf(item).some((c) => c.type === "mug") && (item.customText ? (
                   <div className="cart-custom-print">
                     <span className="print-label">✍️ Written Name:</span>
                     <span className="print-text">"{item.customText}"</span>
                   </div>
                 ) : (
                   <span className="print-plain-note">No written name</span>
-                )}
+                ))}
 
                 {/* Selected Stickers (Text-only pills without images) */}
                 {item.selectedStickers && item.selectedStickers.length > 0 && (
@@ -235,16 +252,17 @@ const Cart = () => {
               </div>
 
               <div className="summary-row">
-                <span className="summary-label">Estimated Delivery Fee:</span>
+                <span className="summary-label">Delivery:</span>
                 <span className="summary-value">
-                  {deliveryFee > 0 ? `${deliveryFee} ${settings.currency}` : "Free (or Pickup)"}
+                  {/* {deliveryFee > 0 ? `${deliveryFee} ${settings.currency}` : "Free (or Pickup)"} */}
+                  Pickup (free) or delivery — choose at checkout
                 </span>
               </div>
 
               <div className="summary-divider"></div>
 
               <div className="summary-row total-row">
-                <span className="summary-label">Total Amount:</span>
+                <span className="summary-label">Total (before delivery):</span>
                 <span className="summary-value total-val">
                   {total} {settings.currency}
                 </span>
@@ -262,7 +280,7 @@ const Cart = () => {
 
             <div className="guest-security-note">
               <span className="shield-icon">🛡️</span>
-              <span>100% Guest Checkout • Instant Account Details & Transfer Screenshot Proof</span>
+              <span>100% Guest Checkout • Instant Account Details & Transaction ID Check</span>
             </div>
           </div>
         </div>

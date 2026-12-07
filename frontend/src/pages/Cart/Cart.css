@@ -550,3 +550,10 @@
   border-radius: 6px;
   border: 1px dashed #cbd5e1;
 }
+.cart-photo-thumb {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}

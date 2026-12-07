@@ -1,0 +1,123 @@
+import React from "react";
+import { getImageUrl } from "../../context/StoreContext";
+import { componentInfo, formatInitials, swatchColor } from "../../utils/itemTypes";
+
+/**
+ * Review screen shown before the customer goes to Order & Pay:
+ * every gift in the package with what they chose, and the price.
+ * Props:
+ *   item        — the cart item about to be added (name, image, basePrice, price, components, ...)
+ *   giftPhotos  — { mug: image, mirror: image } photos the admin set for the package
+ *   url, currency
+ *   onEdit      — back to customising
+ *   onConfirm   — add to cart and go to Order & Pay
+ */
+const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm }) => {
+  const extras = (item.components || []).filter((c) => Number(c.selectedOption?.extraPrice) > 0);
+
+  return (
+    <div className="order-preview-overlay" onClick={onEdit}>
+      <div className="order-preview-card fade-in" onClick={(e) => e.stopPropagation()}>
+        <div className="order-preview-header">
+          <h3>👀 Preview Your Order</h3>
+          <p>Please check everything before you pay.</p>
+        </div>
+
+        <div className="order-preview-body">
+          <div className="order-preview-product">
+            <img src={getImageUrl(item.image, url)} alt={item.name} />
+            <div>
+              <strong>{item.name}</strong>
+              <span>Quantity: {item.quantity}</span>
+            </div>
+          </div>
+
+          {(item.components || []).map((comp) => {
+            const info = componentInfo(comp.type);
+            const opt = comp.selectedOption;
+            const photo = opt?.image || giftPhotos[comp.type] || "";
+            const stickers = comp.type === "mug" ? item.selectedStickers || [] : [];
+            return (
+              <div key={comp.type} className="order-preview-gift">
+                {photo ? (
+                  <img className="order-preview-gift-img" src={getImageUrl(photo, url)} alt={info.label} />
+                ) : (
+                  <span className="order-preview-gift-icon">{info.icon}</span>
+                )}
+                <div className="order-preview-gift-info">
+                  <strong>
+                    {info.icon} {info.label}
+                  </strong>
+
+                  {comp.type === "mug" && (
+                    <>
+                      <span>✍️ Name: {comp.customText ? `"${comp.customText}"` : "None"}</span>
+                      {stickers.length > 0 ? (
+                        <span className="order-preview-stickers">
+                          ✨ Stickers:
+                          {stickers.map((s) => (
+                            <img key={s.name} src={getImageUrl(s.image, url)} alt={s.name} title={s.name} />
+                          ))}
+                        </span>
+                      ) : (
+                        <span>✨ Stickers: None</span>
+                      )}
+                    </>
+                  )}
+
+                  {comp.initials && <span>🔤 Initials: {formatInitials(comp)}</span>}
+                  {comp.memorableDate && <span>💞 Date: {comp.memorableDate}</span>}
+
+                  {opt?.kind === "color" && (
+                    <span className="order-preview-color">
+                      🎨 Colour:
+                      <i style={{ background: swatchColor(opt) }} />
+                      {opt.name}
+                    </span>
+                  )}
+                  {opt?.kind === "chocolate" && <span>🍫 {opt.name}</span>}
+                  {comp.type === "wineglass" && <span>🍷 Wine: {opt?.name || "No wine"}</span>}
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="order-preview-prices">
+            <div>
+              <span>Package price</span>
+              <span>
+                {item.basePrice} {currency}
+              </span>
+            </div>
+            {extras.map((c) => (
+              <div key={c.type}>
+                <span>+ {c.selectedOption.name}</span>
+                <span>
+                  {c.selectedOption.extraPrice} {currency}
+                </span>
+              </div>
+            ))}
+            <div className="order-preview-total">
+              <span>Item total</span>
+              <span>
+                {item.price * item.quantity} {currency}
+              </span>
+            </div>
+            <p className="order-preview-note">🚚 Pickup or delivery and the prepayment (ቀብድ) are chosen on the next page.</p>
+          </div>
+        </div>
+
+        <div className="order-preview-actions">
+          <button type="button" className="btn-add-cart" onClick={onEdit}>
+            ✏️ Edit
+          </button>
+          <button type="button" className="btn-proceed-checkout" onClick={onConfirm}>
+            Looks Good — Order & Pay →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default OrderPreview;

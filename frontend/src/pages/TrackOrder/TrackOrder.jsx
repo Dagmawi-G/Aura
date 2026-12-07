@@ -4,6 +4,8 @@ import { StoreContext } from "../../context/StoreContext";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { describeComponents, componentPhotos } from "../../utils/itemTypes";
+import { formatDateLong } from "../../utils/schedule";
 
 const getDeliveryCountdown = (deliveryDate, isUrgent) => {
   if (!deliveryDate) {
@@ -336,12 +338,15 @@ const TrackOrder = () => {
                       )}
                       <p><strong>Fulfillment:</strong> {order.deliveryType}</p>
                       {order.deliveryDate && (
-                        <p><strong>Target Date:</strong> 📅 {order.deliveryDate}</p>
+                        <p><strong>Target Date:</strong> 📅 {formatDateLong(order.deliveryDate)}</p>
                       )}
                       {order.deliveryType === "Delivery" && (
                         <>
-                          <p><strong>Distance:</strong> {order.distanceKm} km</p>
-                          <p><strong>Address:</strong> {order.deliveryAddress}</p>
+                          {order.deliveryLocation?.name && (
+                            <p><strong>Location:</strong> 📍 {order.deliveryLocation.name}</p>
+                          )}
+                          {order.distanceKm > 0 && <p><strong>Distance:</strong> {order.distanceKm} km</p>}
+                          {order.deliveryAddress && <p><strong>Address:</strong> {order.deliveryAddress}</p>}
                         </>
                       )}
                     </div>
@@ -355,6 +360,12 @@ const TrackOrder = () => {
                               <span>{item.quantity}x</span>
                               <strong>{item.name}</strong>
                             </div>
+                            {describeComponents(item).map((line, li) => (
+                              <p key={li} className="custom-print-text">{line}</p>
+                            ))}
+                            {componentPhotos(item).length > 0 && (
+                              <p className="custom-print-text">📷 Your photo{componentPhotos(item).length > 1 ? "s are" : " is"} attached</p>
+                            )}
                             {item.customText && (
                               <p className="custom-print-text">
                                 ✍️ Written Name: <strong>"{item.customText}"</strong>
