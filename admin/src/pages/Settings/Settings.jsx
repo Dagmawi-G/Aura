@@ -64,6 +64,7 @@ const Settings = ({ url }) => {
     storeName: "Aura collection",
     storeAddress: "Bole Medhanialem, Addis Ababa, Ethiopia",
     storeCoordinates: { lat: 8.9956, lng: 38.7891 },
+    deliveryLocations: [],
     deliveryTiers: { under5: 200, between5and10: 350, between10and15: 500, over15: 700 },
     urgentFee: 100,
     storePhone: "+251 911 223 344",
@@ -257,16 +258,49 @@ const Settings = ({ url }) => {
     );
   };
 
+  // ── Delivery Location Handlers ──────────────────
+  const handleAddLocation = () => {
+    setSettings({
+      ...settings,
+      deliveryLocations: [...(settings.deliveryLocations || []), { name: "", price: 0, active: true }]
+    });
+  };
+
+  const handleUpdateLocation = (index, patch) => {
+    setSettings({
+      ...settings,
+      deliveryLocations: (settings.deliveryLocations || []).map((loc, i) => (i === index ? { ...loc, ...patch } : loc))
+    });
+  };
+
+  const handleRemoveLocation = (index) => {
+    setSettings({
+      ...settings,
+      deliveryLocations: (settings.deliveryLocations || []).filter((_, i) => i !== index)
+    });
+  };
+
   const handleSaveSettings = async (e) => {
     if (e) e.preventDefault();
     if (settings.storePhone && !isValidEthiopianPhone(settings.storePhone)) {
       toast.error("Store phone must have 9 digits after 0, 251, or +251 (e.g. 0911223344)");
       return;
     }
+    const unnamed = (settings.deliveryLocations || []).some((loc) => !String(loc.name || "").trim());
+    if (unnamed) {
+      toast.error("Please give every delivery location a name (or remove the empty one)");
+      return;
+    }
     setSaving(true);
     try {
       const cleanSettings = {
         ...settings,
+        deliveryLocations: (settings.deliveryLocations || []).map((loc) => ({
+          ...(loc._id ? { _id: loc._id } : {}),
+          name: String(loc.name).trim(),
+          price: Number(loc.price) || 0,
+          active: loc.active !== false
+        })),
         prepaymentPerItem: Number(settings.prepaymentPerItem) || 0,
         urgentFee: Number(settings.urgentFee) || 0,
         deliveryTiers: {
@@ -392,7 +426,7 @@ const Settings = ({ url }) => {
           <div className="card-header-row">
             <div className="header-icon-badge">📍</div>
             <div>
-              <h2 className="card-section-title">Store Location & Delivery Fees</h2>
+              <h2 className="card-section-title">Store Location & Delivery</h2>
             </div>
           </div>
 
@@ -486,7 +520,61 @@ const Settings = ({ url }) => {
               </div>
             </div>
 
-            {/* ── Delivery Fee Tiers ── */}
+            {/* ── Delivery Locations (fixed price per location) ── */}
+            <div className="tiers-section">
+              <div className="tiers-header">
+                <span className="tiers-icon">🚚</span>
+                <div>
+                  <h3 className="tiers-title">Delivery Locations</h3>
+                  <p className="tiers-desc">Customers pick one of these at checkout. Delivery runs on Tuesdays and Fridays.</p>
+                </div>
+              </div>
+
+              <div className="locations-list">
+                {(settings.deliveryLocations || []).length === 0 && (
+                  <p className="tiers-desc">No delivery locations yet. Customers can only choose pickup until you add one.</p>
+                )}
+                {(settings.deliveryLocations || []).map((loc, index) => (
+                  <div key={loc._id || index} className={`location-row ${loc.active === false ? "inactive" : ""}`}>
+                    <input
+                      type="text"
+                      className="form-input location-name"
+                      placeholder="e.g. Bole, 4 Kilo, CMC"
+                      value={loc.name}
+                      maxLength={80}
+                      onChange={(e) => handleUpdateLocation(index, { name: e.target.value })}
+                    />
+                    <div className="input-group-addon location-price">
+                      <input
+                        type="number"
+                        min="0"
+                        className="form-input tier-input"
+                        value={loc.price}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => handleUpdateLocation(index, { price: e.target.value })}
+                      />
+                      <span className="input-addon-text">{settings.currency}</span>
+                    </div>
+                    <label className="location-active" title="Customers can choose it">
+                      <input
+                        type="checkbox"
+                        checked={loc.active !== false}
+                        onChange={(e) => handleUpdateLocation(index, { active: e.target.checked })}
+                      />
+                      On
+                    </label>
+                    <button type="button" className="location-remove" onClick={() => handleRemoveLocation(index)} title="Remove">
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button type="button" className="btn-add-location" onClick={handleAddLocation}>
+                + Add Delivery Location
+              </button>
+            </div>
+
+            {/* ── Delivery Fee Tiers (distance based) — replaced by Delivery Locations above; kept for reference ──
             <div className="tiers-section">
               <div className="tiers-header">
                 <span className="tiers-icon">🚚</span>
@@ -623,6 +711,8 @@ const Settings = ({ url }) => {
               </div>
             </div>
 
+            */}
+
             {/* ── Prepayment (ቀብድ) ── */}
             <div className="tiers-section" style={{ marginTop: "0.25rem" }}>
               <div className="tiers-header">
@@ -661,7 +751,7 @@ const Settings = ({ url }) => {
               </div>
             </div>
 
-            {/* ── Urgent Order (Same-Day) Fee ── */}
+            {/* ── Urgent Order (Same-Day) Fee — same-day orders are switched off (earliest pickup is tomorrow) ──
             <div className="tiers-section" style={{ marginTop: "0.25rem" }}>
               <div className="tiers-header">
                 <span className="tiers-icon">⚡</span>
@@ -700,6 +790,8 @@ const Settings = ({ url }) => {
                 </div>
               </div>
             </div>
+
+            */}
 
             {/* ── Store Contact Phone for Urgent Orders ── */}
             <div className="form-group">

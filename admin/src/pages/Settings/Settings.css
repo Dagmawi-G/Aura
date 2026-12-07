@@ -605,3 +605,70 @@ input:checked + .slider:before {
   100% { transform: scale(0.95); opacity: 0.7; }
 }
 
+
+/* ===== Delivery locations ===== */
+.locations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.location-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.location-row.inactive {
+  opacity: 0.55;
+}
+
+.location-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.location-price {
+  width: 140px;
+  flex-shrink: 0;
+}
+
+.location-active {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.location-remove {
+  background: none;
+  border: none;
+  color: var(--danger);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.btn-add-location {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+}
+
+@media (max-width: 520px) {
+  .location-row {
+    flex-wrap: wrap;
+  }
+  .location-name {
+    flex-basis: 100%;
+  }
+}

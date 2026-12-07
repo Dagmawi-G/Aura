@@ -67,7 +67,7 @@ const Orders = ({ url }) => {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("Live");
   const [activeRouteOrder, setActiveRouteOrder] = useState(null);
 
   const fetchOrders = async () => {
@@ -105,9 +105,9 @@ const Orders = ({ url }) => {
     }
   };
 
-  // Filter categories: All, Urgent Orders, Normal Orders, Completed Orders, Cancelled Orders
+  // Filter categories: Live Orders (not completed or cancelled), Urgent Orders, Normal Orders, Completed Orders, Cancelled Orders
   const filterTabs = [
-    { key: "All", label: "All" },
+    { key: "Live", label: "Live Orders" },
     { key: "Urgent", label: "⚡ Urgent Orders", isUrgentTab: true },
     { key: "Normal", label: "Normal Orders" },
     { key: "Completed", label: "Completed Orders" },
@@ -126,6 +126,8 @@ const Orders = ({ url }) => {
     return 2;
   };
 
+  const isLive = (o) => o.status !== "Completed" && o.status !== "Cancelled";
+  const liveOrdersCount = orders.filter(isLive).length;
   const urgentOrdersCount = orders.filter((o) => o.isUrgent && o.status !== "Completed" && o.status !== "Cancelled").length;
   const normalOrdersCount = orders.filter((o) => !o.isUrgent && o.status !== "Completed" && o.status !== "Cancelled").length;
   const completedOrdersCount = orders.filter((o) => o.status === "Completed").length;
@@ -133,7 +135,7 @@ const Orders = ({ url }) => {
 
   const getTabCount = (key) => {
     switch (key) {
-      case "All": return orders.length;
+      case "Live": return liveOrdersCount;
       case "Urgent": return urgentOrdersCount;
       case "Normal": return normalOrdersCount;
       case "Completed": return completedOrdersCount;
@@ -144,7 +146,7 @@ const Orders = ({ url }) => {
 
   const filteredOrders = orders
     .filter((order) => {
-      if (statusFilter === "All") return true;
+      if (statusFilter === "Live") return isLive(order);
       if (statusFilter === "Urgent") return order.isUrgent === true && order.status !== "Completed" && order.status !== "Cancelled";
       if (statusFilter === "Normal") return !order.isUrgent && order.status !== "Completed" && order.status !== "Cancelled";
       if (statusFilter === "Completed") return order.status === "Completed";

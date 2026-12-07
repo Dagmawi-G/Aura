@@ -733,6 +733,38 @@
   font-weight: 600;
 }
 
+/* ── Transaction reference check ── */
+.payment-check-box {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.payment-check-box.check-verified {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.payment-check-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.payment-check-ref {
+  word-break: break-all;
+}
+
+.payment-check-status {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #44403c;
+}
+
 /* ── Payment Proof Verification Box ── */
 .proof-verification-box {
   background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
@@ -1036,3 +1068,58 @@
 }
 
 
+
+/* ===== Gift customisations ===== */
+.customer-photo-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.customer-photo-thumb {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.customer-photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+}
+
+.customer-photo-actions a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.option-print-box {
+  align-items: center;
+}
+
+.option-print-thumb {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+.component-print-group {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-subtle);
+  border-radius: 6px;
+}
+
+.component-print-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+}

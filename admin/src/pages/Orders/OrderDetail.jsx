@@ -5,6 +5,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { useParams, useNavigate } from "react-router-dom";
 import DeliveryRouteModal from "../../components/DeliveryRouteModal/DeliveryRouteModal";
+import { componentInfo } from "../../assets/itemTypes";
 import { resolveOrderCoordinates } from "../../utils/geocoding";
 import { getYangoUrl, openYangoApp } from "../../utils/yango";
 import { getImageUrl } from "../../assets/assets";
@@ -201,6 +202,12 @@ const OrderDetail = ({ url }) => {
   };
 
   const totalMugs = (order.items || []).reduce((s, i) => s + (i.quantity || 0), 0);
+  // Orders placed before delivery locations were pinned on a map and can show a route
+  const hasMapRoute = Boolean(order?.customerCoordinates?.lat && order?.customerCoordinates?.lng);
+  const optionLabel = { color: "🎨 Colour", chocolate: "🍫 Chocolate", wine: "🍷 Wine" };
+  const downloadName = (item, i, type) => `${order.orderNumber}-item${i + 1}-${type || "photo"}-${(item.name || "photo").replace(/\W+/g, "-")}`;
+  // Cloudinary only sends a file as a download when asked to with fl_attachment
+  const downloadUrl = (src) => (src.includes("res.cloudinary.com") ? src.replace("/upload/", "/upload/fl_attachment/") : src);
 
   return (
     <div className="order-detail-page fade-in">
@@ -321,15 +328,29 @@ const OrderDetail = ({ url }) => {
 
             {order.deliveryType === "Delivery" ? (
               <div className="delivery-metrics-block">
-                <div className="metric-row">
-                  <span className="metric-label">Distance</span>
-                  <span className="metric-val">{order.distanceKm ? `${order.distanceKm} km` : "N/A"}</span>
-                </div>
+                {order.deliveryLocation?.name && (
+                  <div className="metric-row">
+                    <span className="metric-label">Location</span>
+                    <span className="metric-val">📍 {order.deliveryLocation.name}</span>
+                  </div>
+                )}
+                {order.distanceKm > 0 && (
+                  <div className="metric-row">
+                    <span className="metric-label">Distance</span>
+                    <span className="metric-val">{order.distanceKm} km</span>
+                  </div>
+                )}
                 <div className="metric-row">
                   <span className="metric-label">Delivery Fee</span>
                   <span className="metric-val highlight-fee">{order.deliveryFee} {currency}</span>
                 </div>
-                {order.deliveryAddress && (
+                {order.deliveryAddress && !hasMapRoute && (
+                  <div className="metric-row address-row">
+                    <span className="metric-label">Address / Landmark</span>
+                    <span className="metric-val">{order.deliveryAddress}</span>
+                  </div>
+                )}
+                {order.deliveryAddress && hasMapRoute && (
                   <div
                     className="metric-row address-row address-clickable-box"
                     onClick={() => setShowRouteModal(true)}
@@ -353,7 +374,8 @@ const OrderDetail = ({ url }) => {
                     </div>
                   </div>
                 )}
-                {/* Delivery Map Actions */}
+                {/* Delivery Map Actions (only for orders pinned on the map) */}
+                {hasMapRoute && (
                 <div className="route-actions-group">
                   <button
                     type="button"
@@ -377,6 +399,7 @@ const OrderDetail = ({ url }) => {
                     <span>Open in Yango App</span>
                   </a>
                 </div>
+                )}
               </div>
             ) : (
               <p className="pickup-hint">Customer will pick up at store location.</p>
@@ -394,7 +417,7 @@ const OrderDetail = ({ url }) => {
           <div className="detail-card aura-card">
             <div className="detail-card-title">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2" /><line x1="1" y1="10" x2="23" y2="10" /></svg>
-              Payment Proof & Prepayment Verification
+              Payment & Prepayment Verification
             </div>
 
             {/* Prominent Verification Callout Box */}
@@ -425,13 +448,48 @@ const OrderDetail = ({ url }) => {
                   </strong>
                 </div>
               </div>
-              <div className="proof-verify-instruction">
-                🔎 <strong>Verify Receipt:</strong> Confirm the screenshot below proves an incoming transfer of at least <strong>{order.prepaymentAmount || 0} {currency}</strong>.
-              </div>
+              {order.paymentVerification?.status !== "verified" && (
+                <div className="proof-verify-instruction">
+                  🔎 <strong>Verify Receipt:</strong> Confirm in your {order.paymentMethod || "banking"} app that the transaction below is an incoming transfer of at least <strong>{order.prepaymentAmount || 0} {currency}</strong>.
+                </div>
+              )}
             </div>
+
+            {order.paymentReference ? (
+              <div className={`payment-check-box check-${order.paymentVerification?.status || "pending"}`}>
+                <div className="payment-check-head">
+                  <span className="v-label">Customer's Transaction ID / Receipt Link:</span>
+                  <strong className="v-val code-font payment-check-ref">{order.paymentReference}</strong>
+                </div>
+                {order.paymentVerification?.status === "verified" ? (
+                  <p className="payment-check-status">
+                    ✅ Checked automatically against the official {order.paymentMethod} receipt
+                    {order.paymentVerification.receipt?.amount != null && (
+                      <> — {order.paymentVerification.receipt.amount} {currency} received</>
+                    )}
+                    {order.paymentVerification.receipt?.payerName && (
+                      <> from {order.paymentVerification.receipt.payerName}</>
+                    )}
+                    {order.paymentVerification.receipt?.paidAt && (
+                      <> on {new Date(order.paymentVerification.receipt.paidAt).toLocaleString()}</>
+                    )}
+                    .
+                  </p>
+                ) : (
+                  <p className="payment-check-status">
+                    ⚠️ Needs a manual check
+                    {order.paymentVerification?.reasons?.length > 0 && (
+                      <>: {order.paymentVerification.reasons.map((r) => r.message).join("; ")}</>
+                    )}
+                    .
+                  </p>
+                )}
+              </div>
+            ) : null}
 
             {order.paymentProof ? (
               <div className="proof-thumbnail-wrap">
+                <span className="v-label">📸 Customer's Payment Screenshot:</span>
                 <img
                   src={getImageUrl(order.paymentProof, url)}
                   alt="Transfer Proof Screenshot"
@@ -446,9 +504,9 @@ const OrderDetail = ({ url }) => {
                   🔍 View Full Screenshot & Compare ({order.prepaymentAmount || 0} {currency})
                 </button>
               </div>
-            ) : (
+            ) : order.paymentReference ? null : (
               <div className="no-proof-box">
-                <p>⚠️ No payment screenshot attached</p>
+                <p>⚠️ No payment reference or screenshot attached</p>
               </div>
             )}
 
@@ -521,7 +579,7 @@ const OrderDetail = ({ url }) => {
             <div className="detail-card-title">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
               Ordered Items & Customizations
-              <span className="item-count-badge">{totalMugs} mug{totalMugs !== 1 ? "s" : ""}</span>
+              <span className="item-count-badge">{totalMugs} item{totalMugs !== 1 ? "s" : ""}</span>
             </div>
 
             <div className="ordered-items-list">
@@ -533,7 +591,80 @@ const OrderDetail = ({ url }) => {
                     <span className="item-price">{item.price * item.quantity} {currency}</span>
                   </div>
 
-                  {item.customText ? (
+                  {/* What the customer chose for each gift in the package */}
+                  {(item.components || []).map((comp, ci) => {
+                    const info = componentInfo(comp.type);
+                    const multi = (item.components || []).length > 1;
+                    return (
+                      <div key={ci} className={multi ? "component-print-group" : ""}>
+                        {multi && <div className="component-print-title">{info.icon} {info.label}</div>}
+
+                        {comp.uploadedImage && (
+                          <div className="customer-photo-box">
+                            <span className="custom-print-label">🖼️ Customer Photo:</span>
+                            <a href={getImageUrl(comp.uploadedImage, url)} target="_blank" rel="noopener noreferrer">
+                              <img src={getImageUrl(comp.uploadedImage, url)} alt="Customer upload" className="customer-photo-thumb" />
+                            </a>
+                            <div className="customer-photo-actions">
+                              <a href={getImageUrl(comp.uploadedImage, url)} target="_blank" rel="noopener noreferrer">Open full size</a>
+                              <a href={downloadUrl(getImageUrl(comp.uploadedImage, url))} download={downloadName(item, i, comp.type)}>Download</a>
+                            </div>
+                          </div>
+                        )}
+
+                        {comp.initials && (
+                          <div className="custom-print-box">
+                            <span className="custom-print-label">🔤 {comp.type === "wineglass" ? "Initials" : "Initial"}:</span>
+                            <span className="custom-print-val">
+                              {comp.type === "wineglass" && comp.initials.length === 2
+                                ? `${comp.initials[0]} & ${comp.initials[1]}`
+                                : comp.initials}
+                            </span>
+                          </div>
+                        )}
+
+                        {comp.memorableDate && (
+                          <div className="custom-print-box">
+                            <span className="custom-print-label">💞 Memorable Date:</span>
+                            <span className="custom-print-val">{comp.memorableDate}</span>
+                          </div>
+                        )}
+
+                        {comp.selectedOption?.name && (
+                          <div className="custom-print-box option-print-box">
+                            <span className="custom-print-label">{optionLabel[comp.selectedOption.kind] || "Option"}:</span>
+                            {comp.selectedOption.image && (
+                              <img src={getImageUrl(comp.selectedOption.image, url)} alt={comp.selectedOption.name} className="option-print-thumb" />
+                            )}
+                            <span className="custom-print-val">
+                              {comp.selectedOption.name}
+                              {comp.selectedOption.extraPrice > 0 ? ` (+${comp.selectedOption.extraPrice} ${currency})` : ""}
+                            </span>
+                          </div>
+                        )}
+
+                        {comp.type === "wineglass" && !comp.selectedOption?.name && (
+                          <div className="custom-print-box plain">
+                            <span className="custom-print-label">No wine added</span>
+                          </div>
+                        )}
+
+                        {comp.type === "mug" && (comp.customText ? (
+                          <div className="custom-print-box">
+                            <span className="custom-print-label">✍️ Written Name:</span>
+                            <span className="custom-print-val">"{comp.customText}"</span>
+                          </div>
+                        ) : (
+                          <div className="custom-print-box plain">
+                            <span className="custom-print-label">No written name</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+
+                  {/* Orders placed before packages: the written name is on the item itself */}
+                  {!(item.components || []).length && (item.customText ? (
                     <div className="custom-print-box">
                       <span className="custom-print-label">✍️ Written Name:</span>
                       <span className="custom-print-val">"{item.customText}"</span>
@@ -542,7 +673,7 @@ const OrderDetail = ({ url }) => {
                     <div className="custom-print-box plain">
                       <span className="custom-print-label">No written name</span>
                     </div>
-                  )}
+                  ))}
 
                   {item.selectedStickers && item.selectedStickers.length > 0 && (
                     <div className="item-stickers-box">

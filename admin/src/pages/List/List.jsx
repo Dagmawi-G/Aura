@@ -4,6 +4,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import AddItemModal from "../../components/AddItemModal/AddItemModal";
 import { getImageUrl } from "../../assets/assets";
+import { componentsLabel } from "../../assets/itemTypes";
 
 const List = ({ url }) => {
   const [list, setList] = useState([]);
@@ -338,6 +339,7 @@ const List = ({ url }) => {
                         {item.price} <span className="currency-unit">{currency}</span>
                       </span>
                     </div>
+                    <span className="product-type-badge">{componentsLabel(item)}</span>
 
                     {item.description ? (
                       <p className="product-desc">{item.description}</p>

@@ -272,8 +272,8 @@ const Stickers = ({ url }) => {
                 value={stickerType}
                 onChange={(e) => setStickerType(e.target.value)}
               >
-                <option value="Mix">🎨 A. Mix (Customer chooses based on theme)</option>
-                <option value="Fixed">📌 B. Fixed (Fixed placement / Standard)</option>
+                <option value="Mix">🎨 Mix (Customer chooses based on theme)</option>
+                <option value="Fixed">📌 Fixed (Fixed placement / Standard)</option>
               </select>
               <small className="form-field-hint" style={{ color: "#64748b", fontSize: "0.8rem", marginTop: "4px", display: "block" }}>
                 Classify sticker as Mix or Fixed for customer customization.
@@ -485,8 +485,8 @@ const Stickers = ({ url }) => {
                     value={editStickerType}
                     onChange={(e) => setEditStickerType(e.target.value)}
                   >
-                    <option value="Mix">🎨 A. Mix (Customer chooses based on theme)</option>
-                    <option value="Fixed">📌 B. Fixed (Fixed placement / Standard)</option>
+                    <option value="Mix">🎨 Mix (Customer chooses based on theme)</option>
+                    <option value="Fixed">📌 Fixed (Fixed placement / Standard)</option>
                   </select>
                 </div>
 

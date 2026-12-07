@@ -15,7 +15,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { StoreContext } from "./context/StoreContext";
 
 const App = () => {
-  const url = import.meta.env.VITE_BACKEND_URL || "http://localhost:4000";
+  const url = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
   const { token } = useContext(StoreContext);
 
   if (!token) {

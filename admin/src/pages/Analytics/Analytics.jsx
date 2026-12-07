@@ -108,6 +108,13 @@ const Analytics = ({ url }) => {
   const deliveryOrders = nonCancelledOrders.filter((o) => o.deliveryType === "Delivery");
   const pickupOrders = nonCancelledOrders.filter((o) => o.deliveryType === "Pickup");
   const totalDeliveryFees = deliveryOrders.reduce((sum, o) => sum + (Number(o.deliveryFee) || 0), 0);
+  // Delivery orders per delivery location (orders from before locations have none)
+  const locationCounts = {};
+  deliveryOrders.forEach((o) => {
+    const name = o.deliveryLocation?.name;
+    if (name) locationCounts[name] = (locationCounts[name] || 0) + 1;
+  });
+  const topLocations = Object.entries(locationCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
 
   // 7. Payment Methods Breakdown
   const paymentMethodStats = {};
@@ -342,6 +349,11 @@ const Analytics = ({ url }) => {
               <div className="sec-sub">
                 {totalDeliveryFees.toLocaleString()} {currency} total delivery fees
               </div>
+              {topLocations.length > 0 && (
+                <div className="sec-sub">
+                  Top locations: {topLocations.map(([name, count]) => `${name} (${count})`).join(", ")}
+                </div>
+              )}
             </div>
 
             {/* Stickers Applied */}
