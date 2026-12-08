@@ -38,7 +38,7 @@ const orderSchema = new mongoose.Schema({
       initials: { type: String, default: "" },      // mirror: 1 letter, wine glass: 2 letters
       memorableDate: { type: String, default: "" }, // wine glass (YYYY-MM-DD)
       selectedOption: {                             // colour, chocolate type or wine
-        kind: { type: String, default: "" },        // "color" | "chocolate" | "wine"
+        kind: { type: String, default: "" },        // "color" | "candle" | "chocolate" | "wine"
         id: { type: String, default: "" },
         name: { type: String, default: "" },
         image: { type: String, default: "" },

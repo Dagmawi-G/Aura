@@ -2,7 +2,7 @@ import foodModel, { COMPONENT_TYPES, sortComponents } from "../models/foodModel.
 import fs from "fs";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary.js";
 
-const OPTION_FIELDS = ["colorOptions", "chocolateOptions", "wineOptions"];
+const OPTION_FIELDS = ["colorOptions", "candleOptions", "chocolateOptions", "wineOptions"];
 
 // Options arrive as JSON from the admin form; keep only well-formed entries
 const parseOptions = (raw) => {
@@ -46,8 +46,9 @@ const parseComponents = (raw) => {
     seen.add(type);
     components.push({
       type,
-      image: (type === "mug" || type === "mirror") && typeof comp.image === "string" ? comp.image : "",
+      image: ["mug", "mirror", "wineglass"].includes(type) && typeof comp.image === "string" ? comp.image : "",
       colorOptions: parseOptions(comp.colorOptions),
+      candleOptions: parseOptions(comp.candleOptions),
       chocolateOptions: parseOptions(comp.chocolateOptions),
       wineOptions: parseOptions(comp.wineOptions)
     });

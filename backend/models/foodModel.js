@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 // The gifts a package can contain. The admin picks which ones each package includes.
-export const COMPONENT_TYPES = ["mug", "mirror", "keychain", "scrunchy", "minibag", "hairpin", "chocolate", "wineglass"];
+export const COMPONENT_TYPES = ["mug", "mirror", "keychain", "scrunchy", "minibag", "hairpin", "candle", "chocolate", "wineglass"];
 // Gifts whose customer picks a colour
 export const COLOR_TYPES = ["keychain", "scrunchy", "minibag", "hairpin"];
 
@@ -17,8 +17,9 @@ const optionSchema = new mongoose.Schema({
 // One gift inside a package, with the choices customers get for it
 const componentSchema = new mongoose.Schema({
   type: { type: String, enum: COMPONENT_TYPES, required: true },
-  image: { type: String, default: "" }, // photo of this gift set by the admin (mug, mirror)
+  image: { type: String, default: "" }, // photo of this gift set by the admin (mug, mirror, wine glasses)
   colorOptions: [optionSchema],     // keychain, scrunchy, mini bag, hair pin
+  candleOptions: [optionSchema],    // candle (each with its own photo)
   chocolateOptions: [optionSchema], // chocolate
   wineOptions: [optionSchema]       // wine glass (optional add-on)
 }, { _id: false });

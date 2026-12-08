@@ -33,23 +33,31 @@ export async function uploadToCloudinary(filePath, folder = "aura") {
   if (!filePath) return null;
 
   if (isCloudinaryConfigured) {
-    try {
-      const result = await cloudinary.uploader.upload(filePath, {
-        folder: folder,
-        resource_type: "auto",
-      });
+    // A dropped connection to Cloudinary is usually fine on a second try
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const result = await cloudinary.uploader.upload(filePath, {
+          folder: folder,
+          resource_type: "auto",
+          // iPhone HEIC photos are stored as JPG so every browser can show them
+          ...(/\.hei[cf]$/i.test(filePath) ? { format: "jpg" } : {}),
+          timeout: 120000
+        });
 
-      // Remove local temporary file
-      if (fs.existsSync(filePath)) {
-        fs.unlink(filePath, () => {});
+        // Remove local temporary file
+        if (fs.existsSync(filePath)) {
+          fs.unlink(filePath, () => {});
+        }
+
+        return result.secure_url;
+      } catch (error) {
+        console.error(`[Cloudinary Error] Upload attempt ${attempt} failed:`, error.message);
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1000));
       }
-
-      return result.secure_url;
-    } catch (error) {
-      console.error("[Cloudinary Error] Upload failed, falling back to local file:", error.message);
-      const filename = filePath.replace(/\\/g, "/").split("/").pop();
-      return filename;
     }
+    console.error("[Cloudinary Error] Falling back to the local file");
+    const filename = filePath.replace(/\\/g, "/").split("/").pop();
+    return filename;
   }
 
   // Not configured: fallback to local filename

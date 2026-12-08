@@ -65,6 +65,8 @@ const rejectionMessage = (verification, method, minAmount) => {
 // };
 
 const MAX_CUSTOM_TEXT = 7;
+// Extra charge when the customer has a name written on the mug (must match frontend/src/utils/itemTypes.js)
+const MUG_NAME_FEE = 100;
 
 const COMPONENT_LABELS = {
   mug: "mug",
@@ -73,6 +75,7 @@ const COMPONENT_LABELS = {
   scrunchy: "scrunchy",
   minibag: "mini bag",
   hairpin: "hair pin",
+  candle: "candle",
   chocolate: "chocolate",
   wineglass: "wine glasses"
 };
@@ -80,6 +83,7 @@ const COMPONENT_LABELS = {
 // Which option list each gift type picks from
 const optionKindFor = (type) => {
   if (COLOR_TYPES.includes(type)) return { kind: "color", field: "colorOptions", label: "colour", required: true };
+  if (type === "candle") return { kind: "candle", field: "candleOptions", label: "candle", required: true };
   if (type === "chocolate") return { kind: "chocolate", field: "chocolateOptions", label: "chocolate type", required: true };
   if (type === "wineglass") return { kind: "wine", field: "wineOptions", label: "wine", required: false };
   return null;
@@ -106,11 +110,13 @@ const buildComponent = (product, comp, chosen) => {
   }
 
   if (type === "mug") {
+    // The written name is optional and costs MUG_NAME_FEE extra
     const text = String(chosen.customText || "").trim();
     if (text.length > MAX_CUSTOM_TEXT) {
       return { error: `The name on ${name} can be at most ${MAX_CUSTOM_TEXT} characters.` };
     }
     component.customText = text;
+    if (text) extraPrice += MUG_NAME_FEE;
   }
 
   if (type === "mirror") {
@@ -122,13 +128,14 @@ const buildComponent = (product, comp, chosen) => {
   }
 
   if (type === "wineglass") {
+    // Both the initials and the memorable date are optional
     const initials = String(chosen.initials || "").replace(/[^A-Za-z]/g, "").toUpperCase();
-    if (!/^[A-Z]{2}$/.test(initials)) {
-      return { error: `Please enter the two initials (A-Z) for ${name}.` };
+    if (initials && !/^[A-Z]{2}$/.test(initials)) {
+      return { error: `Please enter both initials (A-Z) for ${name}, or leave them empty.` };
     }
     const memorableDate = String(chosen.memorableDate || "").trim();
-    if (!isValidDateString(memorableDate)) {
-      return { error: `Please choose the memorable date for ${name}.` };
+    if (memorableDate && !isValidDateString(memorableDate)) {
+      return { error: `The memorable date for ${name} is not a valid date.` };
     }
     component.initials = initials;
     component.memorableDate = memorableDate;
@@ -146,14 +153,15 @@ const buildComponent = (product, comp, chosen) => {
       return { error: `Please choose a ${optionKind.label} for ${name}.` };
     }
     if (option) {
-      extraPrice = Math.max(0, Number(option.extraPrice) || 0);
+      const optionPrice = Math.max(0, Number(option.extraPrice) || 0);
+      extraPrice += optionPrice;
       component.selectedOption = {
         kind: optionKind.kind,
         id: String(option._id),
         name: option.name,
         image: option.image || "",
         hex: option.hex || "",
-        extraPrice
+        extraPrice: optionPrice
       };
     }
   }
