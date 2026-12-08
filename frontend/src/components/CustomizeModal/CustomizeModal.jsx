@@ -1158,7 +1158,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                 {itemPrice} <span className="currency-unit">{settings.currency}</span>
               </span>
             </div>
-            <span className="prepay-settle-hint">🚚 Pickup or delivery & 💳 prepayment (ቀብድ) are chosen at Order & Pay</span>
+            {/* <span className="prepay-settle-hint">🚚 Pickup or delivery & 💳 prepayment (ቀብድ) are chosen at Order & Pay</span> */}
             {/* Previous per-item delivery hints (delivery is chosen at checkout now)
             {hasCartDelivery ? (
               <span className="prepay-settle-hint">
