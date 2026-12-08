@@ -17,6 +17,7 @@ const CartItemDetails = () => {
     food_list,
     settings,
     url,
+    clearBuyNow,
   } = useContext(StoreContext);
 
   // Find targeted cart item
@@ -149,6 +150,7 @@ const CartItemDetails = () => {
       quantity,
       components: (item.components || []).map((c) => (c.type === "mug" ? { ...c, customText: customText.trim() } : c)),
     });
+    clearBuyNow();
     navigate("/order");
   };
 

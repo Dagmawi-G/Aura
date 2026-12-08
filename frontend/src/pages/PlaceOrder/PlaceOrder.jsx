@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect, useRef } from "react";
+import React, { useContext, useState, useEffect, useRef, useMemo } from "react";
 import "./PlaceOrder.css";
 import { StoreContext } from "../../context/StoreContext";
 import axios from "axios";
@@ -38,7 +38,9 @@ const PlaceOrder = () => {
   const navigate = useNavigate();
   const {
     url,
-    cartItems,
+    cartItems: cartItemsInCart,
+    buyNowItem,
+    clearBuyNow,
     cartDeliveryInfo,
     clearCart,
     getCartSubtotal,
@@ -49,6 +51,10 @@ const PlaceOrder = () => {
     getDeliveryLocations,
     settings
   } = useContext(StoreContext);
+
+  // Order & Pay from the customise window checks out just that item (it is not in the cart);
+  // otherwise the whole cart is checked out.
+  const cartItems = useMemo(() => (buyNowItem ? [buyNowItem] : cartItemsInCart), [buyNowItem, cartItemsInCart]);
 
   // Pickup or delivery, chosen here for the whole order
   const [deliveryType, setDeliveryType] = useState("");
@@ -119,13 +125,15 @@ const PlaceOrder = () => {
   const [submittedPaymentStatus, setSubmittedPaymentStatus] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const subtotal = getCartSubtotal();
+  // const subtotal = getCartSubtotal();
+  const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
   // const deliveryFee = getCartDeliveryFee();
   const deliveryFee = deliveryType === "Delivery" ? Number(selectedLocation?.price) || 0 : 0;
   const configuredUrgentFee = settings.urgentFee !== undefined ? settings.urgentFee : 100;
   const urgentFee = isUrgent ? configuredUrgentFee : 0;
   const total = subtotal + deliveryFee + urgentFee;
-  const totalItemCount = getTotalItemCount ? getTotalItemCount() : cartItems.reduce((s, i) => s + i.quantity, 0);
+  // const totalItemCount = getTotalItemCount ? getTotalItemCount() : cartItems.reduce((s, i) => s + i.quantity, 0);
+  const totalItemCount = cartItems.reduce((s, i) => s + i.quantity, 0);
 
   // Helper to format local date as YYYY-MM-DD
   const getTodayStr = () => {
@@ -331,7 +339,9 @@ const PlaceOrder = () => {
         if (res.data.order?.orderNumber) {
           localStorage.setItem("aura_last_order", res.data.order.orderNumber);
         }
-        clearCart();
+        // A buy-now order leaves the cart untouched
+        if (buyNowItem) clearBuyNow();
+        else clearCart();
         toast.success(res.data.message || "Order placed successfully!");
       } else {
         toast.error(res.data.message || "Failed to submit order");

@@ -223,7 +223,43 @@ const StoreContextProvider = (props) => {
     }
     */
 
-    const newItem = {
+    const newItem = buildCartItem(itemPayload, cartItemId);
+
+    setCartItems((prev) => [...prev, newItem]);
+    toast.success("Customized item added to your cart!");
+    return newItem;
+  };
+
+  // Order & Pay straight from the customise window: this one item is checked out on its own
+  // and is NOT added to the cart. Kept in sessionStorage so a page refresh at checkout keeps it.
+  const [buyNowItem, setBuyNowItemState] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("aura_buy_now_item");
+      return saved ? JSON.parse(saved) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+
+  const setBuyNowItem = (item) => {
+    setBuyNowItemState(item);
+    try {
+      if (item) sessionStorage.setItem("aura_buy_now_item", JSON.stringify(item));
+      else sessionStorage.removeItem("aura_buy_now_item");
+    } catch (e) {}
+  };
+
+  const startBuyNow = (itemPayload) => {
+    const item = buildCartItem(itemPayload, `buynow-${Date.now()}`);
+    setBuyNowItem(item);
+    return item;
+  };
+
+  const clearBuyNow = () => setBuyNowItem(null);
+
+  // The shape stored for a cart (or buy-now) item
+  function buildCartItem(itemPayload, cartItemId) {
+    return {
       cartItemId,
       foodId: itemPayload.foodId,
       name: itemPayload.name,
@@ -242,11 +278,7 @@ const StoreContextProvider = (props) => {
       // customerCoordinates: activeDelivery.customerCoordinates,
       // routeDuration: activeDelivery.routeDuration,
     };
-
-    setCartItems((prev) => [...prev, newItem]);
-    toast.success("Customized item added to your cart!");
-    return newItem;
-  };
+  }
 
   // Remove item from cart
   const removeFromCart = (cartItemId) => {
@@ -381,6 +413,9 @@ const StoreContextProvider = (props) => {
     updateCartQuantity,
     updateCartItem,
     clearCart,
+    buyNowItem,
+    startBuyNow,
+    clearBuyNow,
     getCartSubtotal,
     getCartDeliveryFee,
     getDeliveryLocations,

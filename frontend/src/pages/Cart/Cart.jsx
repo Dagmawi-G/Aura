@@ -15,7 +15,8 @@ const Cart = () => {
     getCartDeliveryFee,
     getTotalCartAmount,
     getTotalItemCount,
-    settings
+    settings,
+    clearBuyNow
   } = useContext(StoreContext);
 
   const navigate = useNavigate();
@@ -272,7 +273,10 @@ const Cart = () => {
             <button
               type="button"
               className="btn-proceed-payment"
-              onClick={() => navigate("/order")}
+              onClick={() => {
+                clearBuyNow();
+                navigate("/order");
+              }}
             >
               <span>Proceed to Payment</span>
               <span className="arrow-icon">→</span>

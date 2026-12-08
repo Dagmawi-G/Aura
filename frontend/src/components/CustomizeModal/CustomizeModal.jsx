@@ -41,6 +41,8 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     cartDeliveryInfo,
     clearCart,
     addCustomizedItemToCart,
+    startBuyNow,
+    clearBuyNow,
     calculateDistanceToStore,
     calculateRouteToStore,
     computeDeliveryFee
@@ -660,7 +662,9 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   // The customer confirmed the preview: add it and go to Order & Pay
   const confirmPreview = () => {
     if (!previewItem) return;
-    addCustomizedItemToCart(previewItem);
+    // Order & Pay checks out this item on its own; the cart is left as it is
+    // addCustomizedItemToCart(previewItem);
+    startBuyNow(previewItem);
     setPreviewItem(null);
     onClose();
     navigate("/order");
@@ -833,7 +837,8 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                     color: customText.length >= 7 ? "#dc2626" : "#64748b"
                   }}
                 >
-                  {customText.length}/7 characters
+                  {/* {customText.length}/7 characters */}
+                  {customText.length}/7
                 </span>
               </div>
 
@@ -1276,6 +1281,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                   onClick={() => {
                     setShowLocationConflictModal(false);
                     onClose();
+                    clearBuyNow();
                     navigate("/order");
                   }}
                 >
