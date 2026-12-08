@@ -2396,3 +2396,31 @@
 .order-preview-actions .btn-proceed-checkout {
   flex: 1;
 }
+
+/* "(Optional)" next to a field title */
+.cust-section-title .optional-tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Faint example letter so it doesn't look already filled in */
+.initial-letter-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.35;
+  font-weight: 500;
+}
+
+/* Candles: small photo choices instead of colour dots */
+.color-swatch.photo-swatch {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background-color: #fff;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}

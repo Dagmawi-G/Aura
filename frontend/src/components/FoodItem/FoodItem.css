@@ -335,3 +335,73 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* Phones: two cards side by side */
+@media (max-width: 767px) {
+  .products-horizontal-track.has-peek .client-product-card {
+    flex: 0 0 calc((100% - 1.15rem - 28px) / 2);
+    width: calc((100% - 1.15rem - 28px) / 2);
+    min-width: calc((100% - 1.15rem - 28px) / 2);
+    max-width: calc((100% - 1.15rem - 28px) / 2);
+  }
+
+  .products-horizontal-track.single-item .client-product-card {
+    flex: 0 0 calc((100% - 1.15rem) / 2);
+    width: calc((100% - 1.15rem) / 2);
+    min-width: calc((100% - 1.15rem) / 2);
+    max-width: calc((100% - 1.15rem) / 2);
+  }
+
+  .product-media-wrap {
+    height: 150px;
+  }
+
+  .product-info-wrap {
+    padding: 0.7rem;
+    gap: 0.45rem;
+    flex: 1;
+  }
+
+  .client-product-title {
+    font-size: 0.95rem;
+  }
+
+  .client-product-price {
+    font-size: 1rem;
+  }
+
+  .client-product-desc {
+    font-size: 0.75rem;
+  }
+
+  .package-contents-label {
+    font-size: 0.7rem;
+  }
+
+  .package-contents-chip {
+    font-size: 0.65rem;
+    padding: 0.1rem 0.4rem;
+  }
+
+  .btn-customize-trigger {
+    margin-top: auto;
+    padding: 0.55rem 0.5rem;
+    font-size: 0.8rem;
+    min-height: 40px;
+    width: 100%;
+  }
+}
+
+/* Phones: name above price so narrow cards don't overflow */
+@media (max-width: 767px) {
+  .title-price-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+
+  .client-product-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

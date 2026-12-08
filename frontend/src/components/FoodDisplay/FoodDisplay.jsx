@@ -144,7 +144,7 @@ const FoodDisplay = () => {
               <div className="collection-carousel-header">
                 <span className="collection-counter-badge">
                   <span className="counter-dot">●</span>{" "}
-                  {isDesktop && filteredList.length > 1
+                  {filteredList.length > 1
                     ? `Items ${activeIndex + 1}–${Math.min(activeIndex + 2, filteredList.length)} of ${filteredList.length}`
                     : `Item ${activeIndex + 1} of ${filteredList.length}`}
                 </span>
@@ -176,7 +176,7 @@ const FoodDisplay = () => {
             {/* Horizontal scrollable track with peek on next card */}
             <div
               className={`products-horizontal-track products-grid ${
-                filteredList.length > (isDesktop ? 2 : 1) ? "has-peek" : "single-item"
+                filteredList.length > 2 ? "has-peek" : "single-item"
               }`}
               ref={trackRef}
               onScroll={handleScroll}

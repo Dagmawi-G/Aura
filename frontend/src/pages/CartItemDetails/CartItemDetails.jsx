@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { StoreContext, getImageUrl } from "../../context/StoreContext";
 import { toast } from "react-toastify";
 import "./CartItemDetails.css";
-import { componentsOf, describeComponents, componentPhotos } from "../../utils/itemTypes";
+import { componentsOf, describeComponents, componentPhotos, cartItemUnitPrice, MUG_NAME_FEE } from "../../utils/itemTypes";
 
 const CartItemDetails = () => {
   const { cartItemId } = useParams();
@@ -131,6 +131,7 @@ const CartItemDetails = () => {
   // Save changes and return to cart
   const handleSaveAndReturn = () => {
     updateCartItem(cartItemId, {
+      price: cartItemUnitPrice(item, customText),
       customText: customText.trim(),
       selectedStickers,
       quantity,
@@ -142,6 +143,7 @@ const CartItemDetails = () => {
   // Save changes and proceed directly to payment
   const handleSaveAndCheckout = () => {
     updateCartItem(cartItemId, {
+      price: cartItemUnitPrice(item, customText),
       customText: customText.trim(),
       selectedStickers,
       quantity,
@@ -157,7 +159,9 @@ const CartItemDetails = () => {
     }
   };
 
-  const itemSubtotal = item.price * quantity;
+  // Price follows the name as it is edited (a written name on the mug costs extra)
+  const unitPrice = cartItemUnitPrice(item, customText);
+  const itemSubtotal = unitPrice * quantity;
   const isMug = componentsOf(item).some((c) => c.type === "mug");
   const personalisationLines = describeComponents(item);
   const hasPersonalisation = personalisationLines.length > 0 || componentPhotos(item).length > 0;
@@ -205,7 +209,7 @@ const CartItemDetails = () => {
               <h2 className="preview-item-title">{item.name}</h2>
               <div className="preview-pricing-line">
                 <span className="preview-unit-rate">
-                  {item.price} {settings.currency} each
+                  {unitPrice} {settings.currency} each
                 </span>
                 <span className="preview-total-rate">
                   Total: <strong>{itemSubtotal} {settings.currency}</strong>
@@ -263,7 +267,7 @@ const CartItemDetails = () => {
           <div className="editor-card aura-glass">
             <div className="editor-card-header">
               <h3 className="editor-section-title">
-                ✍️ Written Name <span className="optional-tag">(Optional)</span>
+                ✍️ Written Name <span className="optional-tag">(Optional, +{MUG_NAME_FEE} {settings.currency})</span>
               </h3>
               <span className={`char-counter ${customText.length >= 7 ? "limit-reached" : ""}`}>
                 {customText.length} / 7

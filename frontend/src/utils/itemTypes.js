@@ -8,6 +8,7 @@ export const COMPONENT_INFO = {
   scrunchy: { label: "Scrunchy", icon: "🎀" },
   minibag: { label: "Mini Bag", icon: "👜" },
   hairpin: { label: "Hair Pin", icon: "📌" },
+  candle: { label: "Candle", icon: "🕯️" },
   chocolate: { label: "Chocolate", icon: "🍫" },
   wineglass: { label: "Wine Glasses", icon: "🍷" }
 };
@@ -31,9 +32,26 @@ export const componentsLabel = (item) =>
 export const getComponentOptions = (comp) => {
   const pick = (list) => (list || []).filter((opt) => opt.active !== false);
   if (COLOR_TYPES.includes(comp.type)) return { kind: "color", options: pick(comp.colorOptions) };
+  if (comp.type === "candle") return { kind: "candle", options: pick(comp.candleOptions) };
   if (comp.type === "chocolate") return { kind: "chocolate", options: pick(comp.chocolateOptions) };
   if (comp.type === "wineglass") return { kind: "wine", options: pick(comp.wineOptions) };
   return { kind: "", options: [] };
+};
+
+// Extra charge when a name is written on the mug (must match backend/controllers/orderController.js)
+export const MUG_NAME_FEE = 100;
+export const mugNameFee = (text) => (String(text || "").trim() ? MUG_NAME_FEE : 0);
+
+// Price of one cart item: package price + chosen options + the mug name fee.
+// Items saved before basePrice existed keep their stored price.
+export const cartItemUnitPrice = (item, customText = item?.customText) => {
+  if (item?.basePrice == null) return Number(item?.price) || 0;
+  const optionExtras = (item.components || []).reduce(
+    (sum, c) => sum + (Number(c.selectedOption?.extraPrice) || 0),
+    0
+  );
+  const hasMug = (item.components || []).some((c) => c.type === "mug") || !(item.components || []).length;
+  return Number(item.basePrice) + optionExtras + (hasMug ? mugNameFee(customText) : 0);
 };
 
 // Swatch colour: the one the admin picked, else the colour name itself ("Pink", "Navy Blue"), else grey
@@ -46,6 +64,7 @@ export const swatchColor = (opt) => {
 
 export const OPTION_LABELS = {
   color: "🎨 Colour",
+  candle: "🕯️ Candle",
   chocolate: "🍫 Chocolate",
   wine: "🍷 Wine"
 };

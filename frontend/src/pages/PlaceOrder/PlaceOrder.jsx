@@ -107,8 +107,8 @@ const PlaceOrder = () => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [selectedPaymentAccount, setSelectedPaymentAccount] = useState("");
   const [paymentReference, setPaymentReference] = useState("");
-  // Proof of payment: "reference" (transaction ID, checked instantly) or "screenshot" (checked by the store)
-  const [proofMode, setProofMode] = useState("reference");
+  // Proof of payment: "screenshot" (default, checked by the store) or "reference" (transaction ID, checked instantly)
+  const [proofMode, setProofMode] = useState("screenshot");
   const [paymentProof, setPaymentProof] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -995,17 +995,17 @@ const PlaceOrder = () => {
             <div className="proof-mode-toggle" role="tablist">
               <button
                 type="button"
-                className={`proof-mode-btn ${proofMode === "reference" ? "active" : ""}`}
-                onClick={() => setProofMode("reference")}
-              >
-                🔢 Transaction ID
-              </button>
-              <button
-                type="button"
                 className={`proof-mode-btn ${proofMode === "screenshot" ? "active" : ""}`}
                 onClick={() => setProofMode("screenshot")}
               >
                 📸 Screenshot
+              </button>
+              <button
+                type="button"
+                className={`proof-mode-btn ${proofMode === "reference" ? "active" : ""}`}
+                onClick={() => setProofMode("reference")}
+              >
+                🔢 Transaction ID / Link
               </button>
             </div>
 

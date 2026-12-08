@@ -1,7 +1,7 @@
 import React from "react";
 import PhotoUpload from "./PhotoUpload";
 import { getImageUrl } from "../../context/StoreContext";
-import { getComponentOptions, swatchColor } from "../../utils/itemTypes";
+import { getComponentOptions, swatchColor, componentInfo } from "../../utils/itemTypes";
 
 /**
  * Personalisation fields for one gift in a package (everything except the mug's stickers and name).
@@ -30,10 +30,10 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
 
   return (
     <>
-      {/* Photo of the mug / mirror, uploaded by the admin */}
-      {(type === "mug" || type === "mirror") && comp.image && (
+      {/* Photo of the mug / mirror / wine glasses, uploaded by the admin */}
+      {["mug", "mirror", "wineglass"].includes(type) && comp.image && (
         <div className="cust-section-box gift-photo-preview">
-          <img src={getImageUrl(comp.image, url)} alt={type === "mirror" ? "Mirror" : "Mug"} />
+          <img src={getImageUrl(comp.image, url)} alt={componentInfo(type).label} />
         </div>
       )}
 
@@ -56,12 +56,14 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
       )}
       */}
 
-      {/* Initial letter(s): mirror 1, wine glasses 2 */}
+      {/* Initial letter(s): mirror 1 (required), wine glasses 2 (optional) */}
       {(type === "mirror" || type === "wineglass") && (
         <div className="cust-section-box">
           <div className="section-title-row">
             <label className="cust-section-title">
-              🔤 {type === "wineglass" ? "Your Two Initials" : "Initial Letter for the Mirror"}
+              🔤{" "}
+              {type === "wineglass" && <>Your Two Initials <span className="optional-tag">(Optional)</span></>}
+              {type === "mirror" && "Initial Letter for the Mirror"}
             </label>
             <span className="char-count-badge">{initials.length}/{initialsLength}</span>
           </div>
@@ -82,7 +84,8 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
             ))}
           </div>
           <p className="cust-field-hint">
-            {type === "wineglass" ? "One letter for each of you (A-Z)." : "One letter (A-Z) to go on the mirror."}
+            {type === "wineglass" && "One letter for each of you (A-Z), or leave empty."}
+            {type === "mirror" && "One letter (A-Z) to go on the mirror."}
           </p>
         </div>
       )}
@@ -90,7 +93,9 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
       {/* Memorable date (wine glasses) */}
       {type === "wineglass" && (
         <div className="cust-section-box">
-          <label className="cust-section-title">💞 Your Memorable Date</label>
+          <label className="cust-section-title">
+            💞 Your Memorable Date <span className="optional-tag">(Optional)</span>
+          </label>
           <input
             type="date"
             className="form-input memorable-date-input"
@@ -107,12 +112,14 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
           <div className="section-title-row">
             <label className="cust-section-title">
               {optionKind === "color" && <>🎨 Choose a Colour</>}
+              {optionKind === "candle" && <>🕯️ Choose Your Candle</>}
               {optionKind === "chocolate" && <>🍫 Choose Your Chocolate</>}
               {optionKind === "wine" && <>🍷 Add a Bottle of Wine (Optional)</>}
             </label>
           </div>
-          {/* Colours: small swatches, with the photo of the chosen colour above them */}
-          {optionKind === "color" && (() => {
+          {/* Colours and candles: the chosen one's photo, with small choices below it
+              (colours as colour dots, candles as small photos) */}
+          {(optionKind === "color" || optionKind === "candle") && (() => {
             const selected = options.find((opt) => String(opt._id) === value.selectedOptionId);
             const shown = selected || options[0];
             return (
@@ -120,7 +127,9 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                 {shown?.image && (
                   <div className="color-preview">
                     <img src={getImageUrl(shown.image, url)} alt={shown.name} />
-                    <span className="color-preview-name">{selected ? selected.name : "Tap a colour to choose"}</span>
+                    <span className="color-preview-name">
+                      {selected ? selected.name : optionKind === "candle" ? "Tap a candle to choose" : "Tap a colour to choose"}
+                    </span>
                   </div>
                 )}
                 <div className="color-swatch-row">
@@ -132,10 +141,18 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                         type="button"
                         title={opt.name}
                         aria-label={opt.name}
-                        className={`color-swatch ${isSelected ? "selected" : ""}`}
-                        style={{ background: swatchColor(opt) }}
+                        className={`color-swatch ${optionKind === "candle" ? "photo-swatch" : ""} ${isSelected ? "selected" : ""}`}
+                        style={
+                          optionKind === "candle"
+                            ? opt.image
+                              ? { backgroundImage: `url(${getImageUrl(opt.image, url)})` }
+                              : undefined
+                            : { background: swatchColor(opt) }
+                        }
                         onClick={() => onChange({ selectedOptionId: String(opt._id) })}
-                      />
+                      >
+                        {optionKind === "candle" && !opt.image && "🕯️"}
+                      </button>
                     );
                   })}
                 </div>
@@ -146,7 +163,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
             );
           })()}
 
-          {optionKind !== "color" && (
+          {optionKind !== "color" && optionKind !== "candle" && (
           <div className={`option-choice-grid ${optionKind}`}>
             {optionKind === "wine" && (
               <button

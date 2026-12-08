@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
-import axios from "axios";
 import { toast } from "react-toastify";
 import { getImageUrl } from "../../context/StoreContext";
+import { prepareImage, postUploadWithRetry, uploadErrorMessage } from "../../utils/imageUpload";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
@@ -29,21 +29,29 @@ const PhotoUpload = ({
     if (onUploadingChange) onUploadingChange(busy);
   };
 
-  const handleFile = async (file) => {
-    if (!file) return;
-    if (!ACCEPTED.includes(file.type)) {
-      toast.error("Please choose a JPG, PNG or WEBP photo.");
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      toast.error("That photo is larger than 5MB. Please choose a smaller one.");
+  const handleFile = async (picked) => {
+    if (!picked) return;
+    if (picked.type && !picked.type.startsWith("image/") && picked.type !== "application/octet-stream") {
+      toast.error("Please choose a photo (JPG, PNG or WEBP).");
       return;
     }
     setBusy(true);
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-      const res = await axios.post(`${url}${endpoint}`, formData);
+      // Read the photo fully and shrink big phone photos, so the upload works on the first try
+      const file = await prepareImage(picked);
+      if (!ACCEPTED.includes(file.type) && !/image\/hei[cf]/.test(file.type)) {
+        toast.error("Please choose a JPG, PNG or WEBP photo.");
+        return;
+      }
+      if (file.size > MAX_BYTES) {
+        toast.error("That photo is larger than 5MB. Please choose a smaller one.");
+        return;
+      }
+      const res = await postUploadWithRetry(`${url}${endpoint}`, () => {
+        const formData = new FormData();
+        formData.append("image", file);
+        return formData;
+      });
       if (res.data.success) {
         onChange(res.data.image);
         toast.success("Photo uploaded!");
@@ -51,7 +59,7 @@ const PhotoUpload = ({
         toast.error(res.data.message || "Photo upload failed. Please try again.");
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Photo upload failed. Please try again.");
+      toast.error(uploadErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -62,7 +70,7 @@ const PhotoUpload = ({
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/*"
         hidden
         onChange={(e) => {
           handleFile(e.target.files[0]);

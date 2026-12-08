@@ -1,6 +1,6 @@
 import React from "react";
 import { getImageUrl } from "../../context/StoreContext";
-import { componentInfo, formatInitials, swatchColor } from "../../utils/itemTypes";
+import { componentInfo, formatInitials, swatchColor, MUG_NAME_FEE, mugNameFee } from "../../utils/itemTypes";
 
 /**
  * Review screen shown before the customer goes to Order & Pay:
@@ -75,6 +75,7 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
                       {opt.name}
                     </span>
                   )}
+                  {opt?.kind === "candle" && <span>🕯️ {opt.name}</span>}
                   {opt?.kind === "chocolate" && <span>🍫 {opt.name}</span>}
                   {comp.type === "wineglass" && <span>🍷 Wine: {opt?.name || "No wine"}</span>}
                 </div>
@@ -89,6 +90,14 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
                 {item.basePrice} {currency}
               </span>
             </div>
+            {mugNameFee(item.customText) > 0 && (
+              <div>
+                <span>+ Written name on the mug</span>
+                <span>
+                  {MUG_NAME_FEE} {currency}
+                </span>
+              </div>
+            )}
             {extras.map((c) => (
               <div key={c.type}>
                 <span>+ {c.selectedOption.name}</span>

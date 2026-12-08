@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import GiftComponentFields from "./GiftComponentFields";
 import OrderPreview from "./OrderPreview";
-import { COLOR_TYPES, componentsOf, componentInfo, getComponentOptions } from "../../utils/itemTypes";
+import { COLOR_TYPES, componentsOf, componentInfo, getComponentOptions, MUG_NAME_FEE, mugNameFee } from "../../utils/itemTypes";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -78,7 +78,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     setChoices((prev) => {
       let next = prev;
       for (const comp of components) {
-        if (!COLOR_TYPES.includes(comp.type) && comp.type !== "chocolate") continue;
+        if (!COLOR_TYPES.includes(comp.type) && comp.type !== "chocolate" && comp.type !== "candle") continue;
         const { options } = getComponentOptions(comp);
         const current = prev[comp.type]?.selectedOptionId;
         if (options.length === 0 || options.some((o) => String(o._id) === current)) continue;
@@ -95,7 +95,10 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     const opt = options.find((o) => String(o._id) === choices[comp.type]?.selectedOptionId);
     return opt ? { kind, opt } : null;
   };
-  const extrasTotal = components.reduce((sum, comp) => sum + (Number(chosenOption(comp)?.opt.extraPrice) || 0), 0);
+  // Chosen options plus the fee for a written name on the mug
+  const extrasTotal =
+    components.reduce((sum, comp) => sum + (Number(chosenOption(comp)?.opt.extraPrice) || 0), 0) +
+    (hasMug ? mugNameFee(customText) : 0);
   const [isOutsideAddis, setIsOutsideAddis] = useState(false);
   // Quantity is always 1 per cart item — add another item to the cart for more
 
@@ -547,9 +550,11 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
       // The mug and mirror photos are now uploaded by the admin, so customers no longer send one
       // if (comp.type === "mirror" && !c.uploadedImage) return "Please upload the photo for the mirror 📷";
       if (comp.type === "mirror" && !/^[A-Z]$/.test(c.initials || "")) return "Please enter one initial letter (A-Z) for the mirror.";
-      if (comp.type === "wineglass" && !/^[A-Z]{2}$/.test(c.initials || "")) return "Please enter both initials (A-Z) for the wine glasses.";
-      if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";
+      // Wine glass initials and date are optional; only half-filled initials are refused
+      if (comp.type === "wineglass" && c.initials && !/^[A-Z]{2}$/.test(c.initials)) return "Please enter both initials (A-Z) for the wine glasses, or leave them empty.";
+      // if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";
       if (COLOR_TYPES.includes(comp.type) && hasOptions && !chosenOption(comp)) return `Please choose a colour for the ${label} 🎨`;
+      if (comp.type === "candle" && hasOptions && !chosenOption(comp)) return "Please choose a candle 🕯️";
       if (comp.type === "chocolate" && hasOptions && !chosenOption(comp)) return "Please choose a chocolate type 🍫";
     }
     return "";
@@ -598,7 +603,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
           type: comp.type,
           uploadedImage: comp.type === "mug" || comp.type === "mirror" ? c.uploadedImage || "" : "",
           customText: comp.type === "mug" ? customText : "",
-          initials: comp.type === "mirror" || comp.type === "wineglass" ? c.initials || "" : "",
+          initials: ["mirror", "wineglass"].includes(comp.type) ? c.initials || "" : "",
           memorableDate: comp.type === "wineglass" ? c.memorableDate || "" : "",
           selectedOption: chosen
             ? {
@@ -796,7 +801,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
             <div className="cust-section-box">
               <div className="section-title-row">
                 <label className="cust-section-title">
-                  ✍️ Written Name to Print on Item
+                  ✍️ Written Name <span className="optional-tag">(Optional, +{MUG_NAME_FEE} {settings.currency})</span>
                 </label>
                 <span 
                   className="char-count-badge" 
