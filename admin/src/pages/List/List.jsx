@@ -274,7 +274,8 @@ const List = ({ url }) => {
             <div className="catalog-carousel-header">
               <span className="catalog-counter-badge">
                 <span className="counter-dot">●</span>{" "}
-                {isDesktop && filteredItems.length > 1
+                {/* Two cards show on every screen size now (phones included) */}
+                {filteredItems.length > 1
                   ? `Items ${activeIndex + 1}–${Math.min(activeIndex + 2, filteredItems.length)} of ${filteredItems.length}`
                   : `Item ${activeIndex + 1} of ${filteredItems.length}`}
               </span>
@@ -306,7 +307,7 @@ const List = ({ url }) => {
           {/* Horizontal scrollable track matching customer-facing layout */}
           <div
             className={`catalog-horizontal-track ${
-              filteredItems.length > (isDesktop ? 2 : 1) ? "has-peek" : "no-peek"
+              filteredItems.length > 2 ? "has-peek" : "no-peek"
             }`}
             ref={trackRef}
             onScroll={handleScroll}

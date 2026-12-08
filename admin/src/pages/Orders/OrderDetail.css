@@ -1123,3 +1123,13 @@
   font-size: 0.85rem;
   margin-bottom: 4px;
 }
+
+/* Phones: payment screenshot viewer fits the visible screen */
+@media (max-width: 768px) {
+  .proof-modal-card {
+    max-height: 90dvh;
+  }
+  .proof-full-img {
+    max-height: 70dvh;
+  }
+}

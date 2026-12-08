@@ -635,3 +635,68 @@ textarea.form-input {
   background: var(--accent);
   color: #ffffff;
 }
+
+/* ===== Phones: same behaviour as the customer's customise window =====
+   The add/edit window opens as a sheet from the bottom, sized to the visible screen
+   (not hidden behind the browser's address bar), with the title and close button always
+   visible and a slim one-row footer. */
+@media (max-width: 768px) {
+  /* "has" keeps this to the item window; index.css styles every backdrop and loads later */
+  .modal-backdrop:has(> .modal-card) {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-card {
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    animation: adminSheetUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .modal-header {
+    align-items: center;
+    padding: 0.85rem 1rem 0.65rem;
+  }
+  .modal-header > div:first-child {
+    min-width: 0;
+  }
+  .modal-title {
+    font-size: 1.15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .modal-close-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .modal-body {
+    padding: 1rem;
+  }
+}
+
+@keyframes adminSheetUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+  .modal-card {
+    max-height: 92dvh;
+  }
+  /* Slim footer: both buttons on one short row instead of two full-width rows */
+  .modal-footer {
+    flex-direction: row;
+    justify-content: flex-end;
+    padding: 0.55rem 0.85rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.4rem;
+  }
+  .modal-footer button {
+    width: auto;
+    white-space: nowrap;
+    min-height: 38px;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.8rem;
+    line-height: 1;
+  }
+}

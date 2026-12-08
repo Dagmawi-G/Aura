@@ -414,3 +414,10 @@
   }
 }
 
+
+/* Phones: fit the visible screen (not behind the browser's address bar) */
+@media (max-width: 768px) {
+  .route-modal-card {
+    max-height: 92dvh;
+  }
+}

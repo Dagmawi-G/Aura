@@ -447,3 +447,9 @@
       grid-template-columns: repeat(2, 1fr);
     }
   }
+/* Phones: sticker edit window fits the visible screen */
+@media (max-width: 768px) {
+  .sticker-edit-modal-content {
+    max-height: 90dvh;
+  }
+}

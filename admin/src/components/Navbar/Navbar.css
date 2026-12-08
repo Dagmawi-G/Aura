@@ -267,3 +267,63 @@
     border-top: 1px dashed var(--border);
   }
 }
+/* Phones: compact top bar — brand and account on one row, the page links below —
+   so the pinned bar takes far less of the screen */
+@media (max-width: 860px) {
+  .admin-nav-container {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "brand user"
+      "links links";
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+  .admin-brand {
+    grid-area: brand;
+    justify-content: flex-start;
+    min-width: 0;
+    gap: 0.5rem;
+  }
+  .admin-nav-links {
+    grid-area: links;
+  }
+  .admin-nav-user-section {
+    grid-area: user;
+    width: auto;
+    padding-top: 0;
+    border-top: 0;
+    gap: 0.4rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-badge {
+    width: 30px;
+    height: 30px;
+    font-size: 1.05rem;
+  }
+  .brand-title {
+    font-size: 0.88rem;
+    letter-spacing: 0.06em;
+  }
+  .brand-subtitle {
+    font-size: 0.6rem;
+  }
+  /* Account: just the avatar and a small logout button */
+  .admin-profile-pill {
+    padding: 0.2rem;
+  }
+  .nav-user-text {
+    display: none;
+  }
+  .nav-avatar {
+    width: 26px;
+    height: 26px;
+  }
+  .btn-admin-logout {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.72rem;
+  }
+}
