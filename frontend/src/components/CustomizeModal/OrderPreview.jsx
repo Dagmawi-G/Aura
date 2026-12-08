@@ -121,7 +121,8 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
             ✏️ Edit
           </button>
           <button type="button" className="btn-proceed-checkout" onClick={onConfirm}>
-            Looks Good — Order & Pay →
+            {/* Looks Good — Order & Pay → */}
+            Order & Pay →
           </button>
         </div>
       </div>

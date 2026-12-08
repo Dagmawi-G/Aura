@@ -2516,3 +2516,28 @@
     height: 38px;
   }
 }
+
+/* Preview buttons: same look and size as the Add to Cart / Order & Pay footer buttons */
+.order-preview-actions {
+  justify-content: flex-end;
+  align-items: center;
+}
+.order-preview-actions .btn-add-cart,
+.order-preview-actions .btn-proceed-checkout {
+  flex: 0 1 auto;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+@media (max-width: 480px) {
+  .order-preview-actions {
+    gap: 0.4rem;
+    padding: 0.55rem 0.85rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+  }
+  .order-preview-actions .btn-add-cart,
+  .order-preview-actions .btn-proceed-checkout {
+    min-height: 38px;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.78rem;
+  }
+}
