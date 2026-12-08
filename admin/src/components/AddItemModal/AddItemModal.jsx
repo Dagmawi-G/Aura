@@ -7,6 +7,10 @@ import { getImageUrl } from "../../assets/assets";
 import { COMPONENT_TYPES, COLOR_TYPES, componentInfo, componentsOf } from "../../assets/itemTypes";
 import OptionEditor from "./OptionEditor";
 import GiftPhotoEditor from "./GiftPhotoEditor";
+import { prepareImage } from "../../utils/imageUpload";
+
+// Gifts whose photo the admin uploads for a package (customers see it while customising)
+const GIFT_PHOTO_TYPES = ["mug", "mirror", "wineglass"];
 
 const cleanOptions = (list = []) =>
   list.map((opt) => ({
@@ -56,7 +60,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
   // Single item: choose which item it is
   const chooseSingleType = (type) => {
     if (hasComponent(type)) return;
-    setComponents([{ type, colorOptions: [], chocolateOptions: [], wineOptions: [] }]);
+    setComponents([{ type, colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }]);
   };
 
   const toggleComponent = (type) => {
@@ -66,7 +70,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     } else {
       // Keep the package contents in the standard order
       const order = COMPONENT_TYPES.map((t) => t.value);
-      const next = [...components, { type, colorOptions: [], chocolateOptions: [], wineOptions: [] }];
+      const next = [...components, { type, colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }];
       next.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
       setComponents(next);
     }
@@ -113,6 +117,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
             type: c.type,
             image: c.image || "",
             colorOptions: cleanOptions(c.colorOptions),
+            candleOptions: cleanOptions(c.candleOptions),
             chocolateOptions: cleanOptions(c.chocolateOptions),
             wineOptions: cleanOptions(c.wineOptions)
           }))
@@ -162,19 +167,28 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
 
   const displayPreview = imagePreview || existingImageUrl;
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  const handleImageChange = async (e) => {
+    const picked = e.target.files[0];
+    if (!picked) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("File size exceeds 10MB limit. Please choose a smaller photo.");
+    const isImage = (picked.type && picked.type.startsWith("image/")) ||
+      /\.(jpe?g|png|webp|gif|svg|bmp|jfif|heic|heif)$/i.test(picked.name);
+    if (!isImage) {
+      toast.error("Invalid format. Please upload photo formats only (JPG, PNG, WEBP, SVG, GIF).");
       return;
     }
 
-    const isImage = (file.type && file.type.startsWith("image/")) ||
-      /\.(jpe?g|png|webp|gif|svg|bmp|jfif)$/i.test(file.name);
-    if (!isImage) {
-      toast.error("Invalid format. Please upload photo formats only (JPG, PNG, WEBP, SVG, GIF).");
+    // Read fully and shrink big phone photos so saving works on the first try
+    let file;
+    try {
+      file = await prepareImage(picked);
+    } catch (err) {
+      toast.error("That photo could not be opened. Please try again or choose another one.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("File size exceeds 10MB limit. Please choose a smaller photo.");
       return;
     }
 
@@ -246,7 +260,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     }
     for (const comp of components) {
       // A single item uses its main photo, so only packages need a separate mug / mirror photo
-      if (!isSingle && (comp.type === "mug" || comp.type === "mirror") && !comp.image) {
+      if (!isSingle && GIFT_PHOTO_TYPES.includes(comp.type) && !comp.image) {
         toast.error(`Please upload a photo for the ${componentInfo(comp.type).label}`);
         return;
       }
@@ -258,6 +272,14 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
         toast.error(`Please add at least one colour for the ${componentInfo(comp.type).label}`);
         return;
       }
+      if (comp.type === "candle" && optionsFor(comp.candleOptions).length === 0) {
+        toast.error("Please add at least one candle");
+        return;
+      }
+      if (comp.type === "candle" && optionsFor(comp.candleOptions).some((opt) => !opt.image)) {
+        toast.error("Every candle needs its own photo");
+        return;
+      }
       if (comp.type === "chocolate" && optionsFor(comp.chocolateOptions).length === 0) {
         toast.error("Please add at least one chocolate type");
         return;
@@ -265,8 +287,9 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     }
     const cleanComponents = components.map((comp) => ({
       type: comp.type,
-      image: !isSingle && (comp.type === "mug" || comp.type === "mirror") ? comp.image || "" : "",
+      image: !isSingle && GIFT_PHOTO_TYPES.includes(comp.type) ? comp.image || "" : "",
       colorOptions: COLOR_TYPES.includes(comp.type) ? optionsFor(comp.colorOptions) : [],
+      candleOptions: comp.type === "candle" ? optionsFor(comp.candleOptions) : [],
       chocolateOptions: comp.type === "chocolate" ? optionsFor(comp.chocolateOptions) : [],
       wineOptions: comp.type === "wineglass" ? optionsFor(comp.wineOptions) : []
     }));
@@ -506,8 +529,17 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
                               type="file"
                               accept="image/*"
                               className="form-file-sm"
-                              onChange={(e) => {
-                                const f = e.target.files[0];
+                              onChange={async (e) => {
+                                const picked = e.target.files[0];
+                                let f = null;
+                                if (picked) {
+                                  try {
+                                    f = await prepareImage(picked);
+                                  } catch (err) {
+                                    toast.error("That photo could not be opened. Please try again.");
+                                    return;
+                                  }
+                                }
                                 if (f && f.size <= 10 * 1024 * 1024) {
                                   setNewStickerFile(f);
                                   setNewStickerPreview(URL.createObjectURL(f));
@@ -574,6 +606,20 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
                 />
               );
             }
+            if (comp.type === "candle") {
+              return (
+                <OptionEditor
+                  key={comp.type}
+                  title="🕯️ Candles"
+                  subtitle="Upload a photo for each candle. Customers pick one from small photos. Extra price is added to the package price."
+                  options={comp.candleOptions || []}
+                  onChange={(list) => setComponentOptions(comp.type, "candleOptions", list)}
+                  url={url}
+                  namePlaceholder="e.g. Vanilla Rose"
+                  photoRequired
+                />
+              );
+            }
             if (comp.type === "chocolate") {
               return (
                 <OptionEditor
@@ -589,15 +635,25 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
             }
             if (comp.type === "wineglass") {
               return (
-                <OptionEditor
-                  key={comp.type}
-                  title="🍷 Wines (optional add-on)"
-                  subtitle="Customers may add one wine; its extra price is added to the package price."
-                  options={comp.wineOptions || []}
-                  onChange={(list) => setComponentOptions(comp.type, "wineOptions", list)}
-                  url={url}
-                  namePlaceholder="e.g. Rift Valley Red"
-                />
+                <React.Fragment key={comp.type}>
+                  {/* Photo of the wine glasses shown to customers (a single item uses its main photo) */}
+                  {!isSingle && (
+                    <GiftPhotoEditor
+                      title={`${info.icon} Wine Glasses Photo`}
+                      value={comp.image || ""}
+                      onChange={(img) => setComponentImage(comp.type, img)}
+                      url={url}
+                    />
+                  )}
+                  <OptionEditor
+                    title="🍷 Wines (optional add-on)"
+                    subtitle="Customers may add one wine; its extra price is added to the package price."
+                    options={comp.wineOptions || []}
+                    onChange={(list) => setComponentOptions(comp.type, "wineOptions", list)}
+                    url={url}
+                    namePlaceholder="e.g. Rift Valley Red"
+                  />
+                </React.Fragment>
               );
             }
             return null;

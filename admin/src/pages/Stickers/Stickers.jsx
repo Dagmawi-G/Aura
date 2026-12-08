@@ -3,6 +3,7 @@ import "./Stickers.css";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { getImageUrl } from "../../assets/assets";
+import { prepareImage } from "../../utils/imageUpload";
 
 const Stickers = ({ url }) => {
   const [stickers, setStickers] = useState([]);
@@ -43,19 +44,28 @@ const Stickers = ({ url }) => {
     fetchStickers();
   }, []);
 
-  const handleFileSelect = (e) => {
-    const selected = e.target.files[0];
-    if (!selected) return;
+  const handleFileSelect = async (e) => {
+    const picked = e.target.files[0];
+    if (!picked) return;
 
-    if (selected.size > 10 * 1024 * 1024) {
-      toast.error("File size exceeds 10MB");
+    const isImage = (picked.type && picked.type.startsWith("image/")) ||
+      /\.(jpe?g|png|webp|gif|svg|bmp|jfif|heic|heif)$/i.test(picked.name);
+    if (!isImage) {
+      toast.error("Please upload photo/graphic formats only (SVG, PNG, JPG, WEBP, GIF)");
       return;
     }
 
-    const isImage = (selected.type && selected.type.startsWith("image/")) ||
-      /\.(jpe?g|png|webp|gif|svg|bmp|jfif)$/i.test(selected.name);
-    if (!isImage) {
-      toast.error("Please upload photo/graphic formats only (SVG, PNG, JPG, WEBP, GIF)");
+    // Read fully and shrink big phone photos so the upload works on the first try
+    let selected;
+    try {
+      selected = await prepareImage(picked);
+    } catch (err) {
+      toast.error("That photo could not be opened. Please try again or choose another one.");
+      return;
+    }
+
+    if (selected.size > 10 * 1024 * 1024) {
+      toast.error("File size exceeds 10MB");
       return;
     }
 
@@ -132,9 +142,17 @@ const Stickers = ({ url }) => {
     setEditPreview("");
   };
 
-  const handleEditFileSelect = (e) => {
-    const selected = e.target.files[0];
-    if (!selected) return;
+  const handleEditFileSelect = async (e) => {
+    const picked = e.target.files[0];
+    if (!picked) return;
+
+    let selected;
+    try {
+      selected = await prepareImage(picked);
+    } catch (err) {
+      toast.error("That photo could not be opened. Please try again or choose another one.");
+      return;
+    }
 
     if (selected.size > 10 * 1024 * 1024) {
       toast.error("File size exceeds 10MB");

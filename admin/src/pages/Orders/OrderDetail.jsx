@@ -204,7 +204,7 @@ const OrderDetail = ({ url }) => {
   const totalMugs = (order.items || []).reduce((s, i) => s + (i.quantity || 0), 0);
   // Orders placed before delivery locations were pinned on a map and can show a route
   const hasMapRoute = Boolean(order?.customerCoordinates?.lat && order?.customerCoordinates?.lng);
-  const optionLabel = { color: "🎨 Colour", chocolate: "🍫 Chocolate", wine: "🍷 Wine" };
+  const optionLabel = { color: "🎨 Colour", candle: "🕯️ Candle", chocolate: "🍫 Chocolate", wine: "🍷 Wine" };
   const downloadName = (item, i, type) => `${order.orderNumber}-item${i + 1}-${type || "photo"}-${(item.name || "photo").replace(/\W+/g, "-")}`;
   // Cloudinary only sends a file as a download when asked to with fl_attachment
   const downloadUrl = (src) => (src.includes("res.cloudinary.com") ? src.replace("/upload/", "/upload/fl_attachment/") : src);

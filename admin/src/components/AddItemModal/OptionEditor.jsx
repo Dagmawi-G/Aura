@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import axios from "axios";
 import { toast } from "react-toastify";
+import { prepareImage, postUploadWithRetry, uploadErrorMessage } from "../../utils/imageUpload";
 import { getImageUrl } from "../../assets/assets";
 
 /**
@@ -40,24 +40,28 @@ const OptionEditor = ({
     onChange([...options, { name: "", image: "", extraPrice: 0, hex: showColor ? "#d8a7b1" : "", active: true }]);
   };
 
-  const handlePhoto = async (index, file) => {
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("File size exceeds 10MB limit. Please choose a smaller photo.");
-      return;
-    }
+  const handlePhoto = async (index, picked) => {
+    if (!picked) return;
     setUploadingIndex(index);
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-      const res = await axios.post(`${url}/api/food/option-image`, formData);
+      // Read fully and shrink big phone photos so the upload works on the first try
+      const file = await prepareImage(picked);
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("File size exceeds 10MB limit. Please choose a smaller photo.");
+        return;
+      }
+      const res = await postUploadWithRetry(`${url}/api/food/option-image`, () => {
+        const formData = new FormData();
+        formData.append("image", file);
+        return formData;
+      });
       if (res.data.success) {
         update(index, { image: res.data.image });
       } else {
         toast.error(res.data.message || "Photo upload failed");
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Photo upload failed");
+      toast.error(uploadErrorMessage(err, "Photo upload failed"));
     } finally {
       setUploadingIndex(-1);
     }
