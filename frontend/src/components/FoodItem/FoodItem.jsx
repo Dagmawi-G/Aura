@@ -45,11 +45,14 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
           </div>
         )}
 
+        {/* Description only when the admin wrote one; otherwise nothing is shown.
         {product.description ? (
           <p className="client-product-desc">{product.description}</p>
         ) : (
           <p className="client-product-desc muted">Custom lettering and sticker options available</p>
         )}
+        */}
+        {product.description?.trim() && <p className="client-product-desc">{product.description}</p>}
 
         {/* "N Stickers Available" badge: removed from the card (kept for reference)
         {product.stickers && product.stickers.length > 0 && (
