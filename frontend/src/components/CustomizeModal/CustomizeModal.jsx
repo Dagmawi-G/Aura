@@ -540,31 +540,53 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     );
   };
 
-  // Returns an error message if the personalisation of any gift in the package is incomplete
-  const getPersonalisationError = () => {
-    if (uploadingPhoto) return "Please wait for your photo to finish uploading.";
-    for (const comp of components) {
-      const c = choices[comp.type] || {};
-      const label = componentInfo(comp.type).label.toLowerCase();
-      const hasOptions = getComponentOptions(comp).options.length > 0;
-      // The mug and mirror photos are now uploaded by the admin, so customers no longer send one
-      // if (comp.type === "mirror" && !c.uploadedImage) return "Please upload the photo for the mirror 📷";
-      if (comp.type === "mirror" && !/^[A-Z]$/.test(c.initials || "")) return "Please enter one initial letter (A-Z) for the mirror.";
-      // Wine glass initials and date are optional; only half-filled initials are refused
-      if (comp.type === "wineglass" && c.initials && !/^[A-Z]{2}$/.test(c.initials)) return "Please enter both initials (A-Z) for the wine glasses, or leave them empty.";
-      // if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";
-      if (COLOR_TYPES.includes(comp.type) && hasOptions && !chosenOption(comp)) return `Please choose a colour for the ${label} 🎨`;
-      if (comp.type === "candle" && hasOptions && !chosenOption(comp)) return "Please choose a candle 🕯️";
-      if (comp.type === "chocolate" && hasOptions && !chosenOption(comp)) return "Please choose a chocolate type 🍫";
-    }
+  // Message for one gift whose personalisation is incomplete, or ""
+  const giftError = (comp) => {
+    const c = choices[comp.type] || {};
+    const label = componentInfo(comp.type).label.toLowerCase();
+    const hasOptions = getComponentOptions(comp).options.length > 0;
+    // The mug and mirror photos are now uploaded by the admin, so customers no longer send one
+    // if (comp.type === "mirror" && !c.uploadedImage) return "Please upload the photo for the mirror 📷";
+    if (comp.type === "mirror" && !/^[A-Z]$/.test(c.initials || "")) return "Please enter one initial letter (A-Z) for the mirror.";
+    // Wine glass initials and date are optional; only half-filled initials are refused
+    if (comp.type === "wineglass" && c.initials && !/^[A-Z]{2}$/.test(c.initials)) return "Please enter both initials (A-Z) for the wine glasses, or leave them empty.";
+    // if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";
+    if (COLOR_TYPES.includes(comp.type) && hasOptions && !chosenOption(comp)) return `Please choose a colour for the ${label} 🎨`;
+    if (comp.type === "candle" && hasOptions && !chosenOption(comp)) return "Please choose a candle 🕯️";
+    if (comp.type === "chocolate" && hasOptions && !chosenOption(comp)) return "Please choose a chocolate type 🍫";
     return "";
+  };
+
+  // The first incomplete gift: { message, type }, or null when everything is filled in
+  const getPersonalisationError = () => {
+    if (uploadingPhoto) return { message: "Please wait for your photo to finish uploading.", type: "" };
+    for (const comp of components) {
+      const message = giftError(comp);
+      if (message) return { message, type: comp.type };
+    }
+    return null;
+  };
+
+  // Scroll to the gift that still needs filling in, focus its field and flash it
+  const goToIncompleteGift = (type) => {
+    const block = document.querySelector(`[data-gift="${type}"]`);
+    if (!block) return;
+    const field = block.querySelector("input:not([type=hidden]), .color-swatch, .option-choice-card");
+    const target = field?.closest(".cust-section-box") || block;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.remove("needs-attention");
+    void target.offsetWidth; // restart the flash if it is already showing
+    target.classList.add("needs-attention");
+    setTimeout(() => target.classList.remove("needs-attention"), 2200);
+    if (field && field.tagName === "INPUT") setTimeout(() => field.focus({ preventScroll: true }), 350);
   };
 
   const handleAddToCart = (directCheckout = false) => {
     const personalisationError = getPersonalisationError();
     if (personalisationError) {
-      setValidationError(personalisationError);
-      toast.error(personalisationError);
+      // Take the customer straight to the field instead of showing a box in the footer
+      toast.error(personalisationError.message);
+      goToIncompleteGift(personalisationError.type);
       return;
     }
 
@@ -876,7 +898,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
           <div className="cust-form-sections">
             {/* One block per gift in the package */}
             {components.map((comp) => (
-              <div key={comp.type} className={isPackage ? "gift-component-block" : ""}>
+              <div key={comp.type} data-gift={comp.type} className={isPackage ? "gift-component-block" : ""}>
                 {isPackage && (
                   <div className="gift-component-header">
                     <span>{componentInfo(comp.type).icon}</span> {componentInfo(comp.type).label}
@@ -1174,12 +1196,14 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
             */}
           </div>
 
+          {/* Footer error box: replaced by scrolling to the field that needs filling in (kept for reference)
           {validationError && (
             <div className="cust-validation-alert" role="alert">
               <span className="alert-icon">⚠️</span>
               <span className="alert-msg">{validationError}</span>
             </div>
           )}
+          */}
 
           <div className="footer-action-buttons">
             <button

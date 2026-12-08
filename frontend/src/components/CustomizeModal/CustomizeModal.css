@@ -2424,3 +2424,62 @@
   justify-content: center;
   font-size: 1.3rem;
 }
+
+/* Phones: slim footer — price and both buttons on one short row */
+@media (max-width: 480px) {
+  .customize-modal-footer {
+    padding: 0.55rem 0.85rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.5rem;
+  }
+
+  .footer-price-breakdown .total-line-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    line-height: 1.1;
+  }
+
+  .breakdown-label {
+    font-size: 0.65rem;
+  }
+
+  .breakdown-val {
+    font-size: 1.05rem;
+    white-space: nowrap;
+  }
+
+  .footer-action-buttons {
+    gap: 0.4rem;
+  }
+
+  .customize-modal-footer .btn-add-cart,
+  .customize-modal-footer .btn-proceed-checkout {
+    white-space: nowrap;
+    min-height: 38px;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.78rem;
+    line-height: 1;
+  }
+
+  .customize-modal-footer .btn-proceed-checkout {
+    flex: 0 1 auto;
+  }
+}
+
+/* Flash on the field the customer still has to fill in */
+.cust-section-box.needs-attention,
+.gift-component-block.needs-attention {
+  animation: needsAttention 0.7s ease-in-out 3;
+}
+
+@keyframes needsAttention {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(185, 28, 28, 0);
+    border-color: var(--border);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.45);
+    border-color: #b91c1c;
+  }
+}
