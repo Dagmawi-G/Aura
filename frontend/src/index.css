@@ -160,3 +160,16 @@ input, textarea, select {
   transform: translate3d(0, 0, 99999999px) !important;
   -webkit-transform: translate3d(0, 0, 99999999px) !important;
 }
+/* Slightly smaller text and spacing across the store (sizes are in rem).
+   Text boxes keep 16px so iPhones don't zoom in when typing. */
+html {
+  font-size: 15px;
+}
+@media (max-width: 768px) {
+  html {
+    font-size: 14px;
+  }
+  .app {
+    padding: 0 0.75rem 4rem;
+  }
+}

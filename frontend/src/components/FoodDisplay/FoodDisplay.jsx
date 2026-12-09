@@ -139,8 +139,9 @@ const FoodDisplay = () => {
           </div>
         ) : (
           <div className="collection-carousel-container">
-            {/* Header navigation bar with item counter and navigation arrows */}
-            {filteredList.length > 1 && (
+            {/* Header navigation bar with item counter and navigation arrows —
+                turned off: the items are now a vertical grid, so there is nothing to scroll sideways */}
+            {false && filteredList.length > 1 && (
               <div className="collection-carousel-header">
                 <span className="collection-counter-badge">
                   <span className="counter-dot">●</span>{" "}
@@ -191,8 +192,8 @@ const FoodDisplay = () => {
               ))}
             </div>
 
-            {/* Pagination dots below cards */}
-            {filteredList.length > 1 && (
+            {/* Pagination dots below cards — turned off with the sideways scrolling */}
+            {false && filteredList.length > 1 && (
               <div className="collection-pagination-dots">
                 {filteredList.map((_, idx) => (
                   <button

@@ -293,3 +293,23 @@
     padding: 0.55rem 0.95rem;
   }
 }
+/* Tighter spacing and slightly smaller headings */
+.catalog-section {
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+}
+.collection-hero-wrap {
+  gap: 0.75rem;
+  padding: 0.75rem 0.5rem 0;
+}
+.collection-main-heading {
+  font-size: clamp(1.3rem, 4.5vw, 2rem);
+}
+.collection-subheading {
+  font-size: clamp(0.8rem, 2.3vw, 0.9rem);
+}
+@media (max-width: 767px) {
+  .catalog-section {
+    gap: 0.75rem;
+  }
+}
