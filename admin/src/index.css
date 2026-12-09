@@ -264,3 +264,18 @@ input, textarea, select {
     padding: 1.25rem 1rem 3rem;
   }
 }
+/* Slightly smaller text and spacing across the admin (everything is sized in rem) */
+html {
+  font-size: 15px;
+}
+.admin-main-content {
+  padding: 1.25rem 1.25rem 2.5rem;
+}
+@media (max-width: 768px) {
+  html {
+    font-size: 14px;
+  }
+  .admin-main-content {
+    padding: 0.85rem 0.75rem 2rem;
+  }
+}

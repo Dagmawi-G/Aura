@@ -269,8 +269,9 @@ const List = ({ url }) => {
         </div>
       ) : (
         <div className="admin-catalog-carousel-container">
-          {/* Header navigation bar with item counter and navigation arrows */}
-          {filteredItems.length > 1 && (
+          {/* Header navigation bar with item counter and navigation arrows —
+              turned off: the catalog is now a vertical grid, so there is nothing to scroll sideways */}
+          {false && filteredItems.length > 1 && (
             <div className="catalog-carousel-header">
               <span className="catalog-counter-badge">
                 <span className="counter-dot">●</span>{" "}
@@ -306,7 +307,7 @@ const List = ({ url }) => {
 
           {/* Horizontal scrollable track matching customer-facing layout */}
           <div
-            className={`catalog-horizontal-track ${
+            className={`catalog-horizontal-track catalog-grid ${
               filteredItems.length > 2 ? "has-peek" : "no-peek"
             }`}
             ref={trackRef}
@@ -447,8 +448,8 @@ const List = ({ url }) => {
             })}
           </div>
 
-          {/* Pagination dots below cards */}
-          {filteredItems.length > 1 && (
+          {/* Pagination dots below cards — turned off with the sideways scrolling */}
+          {false && filteredItems.length > 1 && (
             <div className="catalog-pagination-dots">
               {filteredItems.map((_, idx) => (
                 <button
