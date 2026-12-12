@@ -700,3 +700,28 @@ textarea.form-input {
     line-height: 1;
   }
 }
+
+/* ★ Default: the choice already selected when customers open the item */
+.option-default {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.option-default.selected {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.option-default:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

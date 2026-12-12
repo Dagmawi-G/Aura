@@ -672,3 +672,18 @@ input:checked + .slider:before {
     flex-basis: 100%;
   }
 }
+
+/* Amount boxes with the currency label: the box fills its space and leaves room
+   on the right so "ETB" sits inside the box, not on its border */
+.input-group-addon > .form-input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 3.2rem;
+}
+.input-addon-text {
+  pointer-events: none;
+}
+/* Delivery location price: use the whole 140px box (the 120px cap left "ETB" on the border) */
+.location-price > .tier-input {
+  max-width: none;
+}

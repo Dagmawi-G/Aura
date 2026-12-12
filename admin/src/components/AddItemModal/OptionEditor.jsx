@@ -13,6 +13,7 @@ import { getImageUrl } from "../../assets/assets";
  *   url              {string} — backend base URL
  *   namePlaceholder  {string}
  *   showExtraPrice   {boolean}
+ *   allowDefault     {boolean} — let the admin mark one choice as already chosen (not for optional add-ons)
  *   photoRequired    {boolean} — only a hint; the admin can still save without one
  */
 const OptionEditor = ({
@@ -24,12 +25,18 @@ const OptionEditor = ({
   namePlaceholder = "Name",
   showExtraPrice = true,
   photoRequired = false,
-  showColor = false
+  showColor = false,
+  allowDefault = true
 }) => {
   const [uploadingIndex, setUploadingIndex] = useState(-1);
 
   const update = (index, patch) => {
     onChange(options.map((opt, i) => (i === index ? { ...opt, ...patch } : opt)));
+  };
+
+  // Only one choice can be the default; clicking it again clears it
+  const toggleDefault = (index) => {
+    onChange(options.map((opt, i) => ({ ...opt, isDefault: i === index ? !opt.isDefault : false })));
   };
 
   const remove = (index) => {
@@ -73,6 +80,9 @@ const OptionEditor = ({
         <div>
           <label className="form-label">{title}</label>
           {subtitle && <p className="label-subtext">{subtitle}</p>}
+          {allowDefault && options.length > 1 && (
+            <p className="label-subtext">★ Default (optional): the one already chosen for customers. If none is marked, it is the first one.</p>
+          )}
         </div>
         <button type="button" className="btn-text-action" onClick={add}>
           + Add
@@ -135,11 +145,23 @@ const OptionEditor = ({
                     onChange={(e) => update(index, { extraPrice: e.target.value })}
                   />
                 )}
+                {allowDefault && options.length > 1 && (
+                  <button
+                    type="button"
+                    className={`option-default ${opt.isDefault ? "selected" : ""}`}
+                    aria-pressed={Boolean(opt.isDefault)}
+                    disabled={opt.active === false}
+                    onClick={() => toggleDefault(index)}
+                    title={opt.isDefault ? "Already chosen for customers. Click to clear" : "Make this the one already chosen for customers"}
+                  >
+                    {opt.isDefault ? "★" : "☆"} Default
+                  </button>
+                )}
                 <label className="option-active" title="Customers can choose it">
                   <input
                     type="checkbox"
                     checked={opt.active !== false}
-                    onChange={(e) => update(index, { active: e.target.checked })}
+                    onChange={(e) => update(index, { active: e.target.checked, ...(e.target.checked ? {} : { isDefault: false }) })}
                   />
                   On
                 </label>

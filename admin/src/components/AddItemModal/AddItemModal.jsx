@@ -10,7 +10,8 @@ import GiftPhotoEditor from "./GiftPhotoEditor";
 import { prepareImage } from "../../utils/imageUpload";
 
 // Gifts whose photo the admin uploads for a package (customers see it while customising)
-const GIFT_PHOTO_TYPES = ["mug", "mirror", "wineglass"];
+// (mugs have a list of looks instead, each with its own photo)
+const GIFT_PHOTO_TYPES = ["mirror", "wineglass"];
 
 const cleanOptions = (list = []) =>
   list.map((opt) => ({
@@ -19,8 +20,28 @@ const cleanOptions = (list = []) =>
     image: opt.image || "",
     extraPrice: Number(opt.extraPrice) || 0,
     hex: opt.hex || "",
-    active: opt.active !== false
+    active: opt.active !== false,
+    isDefault: opt.isDefault === true
   }));
+
+// Mug looks saved for an item. A mug from before looks existed starts with its one photo as the first look.
+const mugLooksOf = (comp) => {
+  const looks = cleanOptions(comp.mugOptions);
+  return looks.length === 0 && comp.image ? cleanOptions([{ name: "Mug 1", image: comp.image }]) : looks;
+};
+
+// Mugs are told apart by their photo, so the name is optional: unnamed ones become "Mug 1", "Mug 2"…
+const nameMugLooks = (list) => {
+  const looks = cleanOptions(list).filter((opt) => opt.image || opt.name.trim());
+  const used = new Set(looks.map((opt) => opt.name.trim()).filter(Boolean));
+  return looks.map((opt) => {
+    if (opt.name.trim()) return opt;
+    let n = 1;
+    while (used.has(`Mug ${n}`)) n++;
+    used.add(`Mug ${n}`);
+    return { ...opt, name: `Mug ${n}` };
+  });
+};
 
 /**
  * AddItemModal — dual-mode: Add new item OR Edit existing item.
@@ -60,7 +81,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
   // Single item: choose which item it is
   const chooseSingleType = (type) => {
     if (hasComponent(type)) return;
-    setComponents([{ type, colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }]);
+    setComponents([{ type, mugOptions: [], colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }]);
   };
 
   const toggleComponent = (type) => {
@@ -70,7 +91,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     } else {
       // Keep the package contents in the standard order
       const order = COMPONENT_TYPES.map((t) => t.value);
-      const next = [...components, { type, colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }];
+      const next = [...components, { type, mugOptions: [], colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }];
       next.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
       setComponents(next);
     }
@@ -116,6 +137,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
           componentsOf(editItem).map((c) => ({
             type: c.type,
             image: c.image || "",
+            mugOptions: c.type === "mug" ? mugLooksOf(c) : [],
             colorOptions: cleanOptions(c.colorOptions),
             candleOptions: cleanOptions(c.candleOptions),
             chocolateOptions: cleanOptions(c.chocolateOptions),
@@ -259,7 +281,16 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
       return;
     }
     for (const comp of components) {
-      // A single item uses its main photo, so only packages need a separate mug / mirror photo
+      if (comp.type === "mug" && nameMugLooks(comp.mugOptions).some((opt) => !opt.image)) {
+        toast.error("Every mug needs its own photo");
+        return;
+      }
+      // A single mug without looks is sold as its main photo shows it
+      if (comp.type === "mug" && !isSingle && nameMugLooks(comp.mugOptions).length === 0) {
+        toast.error("Please add at least one mug photo");
+        return;
+      }
+      // A single item uses its main photo, so only packages need a separate mirror / wine glasses photo
       if (!isSingle && GIFT_PHOTO_TYPES.includes(comp.type) && !comp.image) {
         toast.error(`Please upload a photo for the ${componentInfo(comp.type).label}`);
         return;
@@ -288,6 +319,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     const cleanComponents = components.map((comp) => ({
       type: comp.type,
       image: !isSingle && GIFT_PHOTO_TYPES.includes(comp.type) ? comp.image || "" : "",
+      mugOptions: comp.type === "mug" ? nameMugLooks(comp.mugOptions) : [],
       colorOptions: COLOR_TYPES.includes(comp.type) ? optionsFor(comp.colorOptions) : [],
       candleOptions: comp.type === "candle" ? optionsFor(comp.candleOptions) : [],
       chocolateOptions: comp.type === "chocolate" ? optionsFor(comp.chocolateOptions) : [],
@@ -487,8 +519,20 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
             if (comp.type === "mug" || comp.type === "mirror") {
               return (
                 <React.Fragment key={comp.type}>
+                  {/* Mugs: customers choose one by its photo */}
+                  {comp.type === "mug" && (
+                    <OptionEditor
+                      title="☕ Mugs to choose from"
+                      subtitle={`Upload a photo for each mug. Customers pick one by its photo, so a name is optional.${isSingle ? " Leave empty to sell just the mug in the main photo." : ""}`}
+                      options={comp.mugOptions || []}
+                      onChange={(list) => setComponentOptions(comp.type, "mugOptions", list)}
+                      url={url}
+                      namePlaceholder="Name (optional)"
+                      photoRequired
+                    />
+                  )}
                   {/* A single item already has its main photo */}
-                  {!isSingle && (
+                  {!isSingle && comp.type !== "mug" && (
                   <GiftPhotoEditor
                     title={`${info.icon} ${info.label} Photo`}
                     value={comp.image || ""}
@@ -652,6 +696,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
                     onChange={(list) => setComponentOptions(comp.type, "wineOptions", list)}
                     url={url}
                     namePlaceholder="e.g. Rift Valley Red"
+                    allowDefault={false}
                   />
                 </React.Fragment>
               );

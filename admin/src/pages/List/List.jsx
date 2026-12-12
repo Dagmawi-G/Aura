@@ -246,10 +246,17 @@ const List = ({ url }) => {
             <button className="clear-btn" onClick={() => setSearchQuery("")}>✕</button>
           )}
         </div>
+        {/* Tip removed from under the search box; "Syncing order..." still shows while saving
         <div className="reorder-info-hint">
           <span>💡 <strong>Tip:</strong> Reorder items to change display order on the customer website</span>
           {savingOrder && <span className="syncing-order-tag">Syncing order...</span>}
         </div>
+        */}
+        {savingOrder && (
+          <div className="reorder-info-hint">
+            <span className="syncing-order-tag">Syncing order...</span>
+          </div>
+        )}
       </div>
 
       {/* Items Grid */}

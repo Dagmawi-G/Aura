@@ -1,6 +1,6 @@
 // Gifts a package can contain and what customers personalise on each (must match backend/models/foodModel.js)
 export const COMPONENT_TYPES = [
-  { value: "mug", label: "Mug", icon: "☕", hint: "You upload its photo; customer picks stickers and an optional name (+100)" },
+  { value: "mug", label: "Mug", icon: "☕", hint: "You upload a photo of each mug; customer picks one by its look, plus stickers and an optional name (+100 when sold alone, free in a package)" },
   { value: "mirror", label: "Mirror", icon: "🪞", hint: "You upload its photo; customer picks one initial letter" },
   { value: "keychain", label: "Keychain", icon: "🔑", hint: "Customer picks a colour" },
   { value: "scrunchy", label: "Scrunchy", icon: "🎀", hint: "Customer picks a colour" },
