@@ -199,7 +199,7 @@ const PlaceOrder = () => {
   const prepaymentAmount = Math.min(
     total,
     computePrepayment
-      ? computePrepayment(totalItemCount)
+      ? computePrepayment(cartItems)
       : (settings.prepaymentPerItem ?? 500) * totalItemCount
   );
   const remainingBalance = Math.max(0, total - prepaymentAmount);

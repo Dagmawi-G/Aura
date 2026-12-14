@@ -390,9 +390,19 @@ const StoreContextProvider = (props) => {
   };
 
   // Calculate total prepayment (ቀብድ) based on quantity
-  const computePrepayment = (totalQuantity) => {
-    const perItem = settings.prepaymentPerItem ?? 500;
-    return perItem * totalQuantity;
+  // const computePrepayment = (totalQuantity) => {
+  //   const perItem = settings.prepaymentPerItem ?? 500;
+  //   return perItem * totalQuantity;
+  // };
+  // Each item has its own prepayment set by the admin; items without one use the amount in Settings
+  const computePrepayment = (items) => {
+    const perItemDefault = settings.prepaymentPerItem ?? 500;
+    if (!Array.isArray(items)) return perItemDefault * (Number(items) || 0);
+    return items.reduce((sum, itm) => {
+      const product = food_list.find((f) => String(f._id) === String(itm.foodId));
+      const perItem = product?.prepayment ?? perItemDefault;
+      return sum + perItem * (Number(itm.quantity) || 0);
+    }, 0);
   };
 
   // Calculate road route details (or fallback to straight-line) from store coordinates
