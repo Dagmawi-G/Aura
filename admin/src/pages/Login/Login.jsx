@@ -51,7 +51,10 @@ const Login = ({ url }) => {
       
       <div className="login-card-container fade-in">
         <div className="login-brand-header">
-          <div className="login-brand-badge">A</div>
+          {/* <div className="login-brand-badge">A</div> */}
+            <div className="login-brand-badge has-logo">
+              <img src="/aura-logo.png" alt="Aura Collection" />
+            </div>
           <h1 className="login-brand-title">AURA COLLECTION</h1>
           <p className="login-brand-subtitle">Administrator Portal Access</p>
         </div>

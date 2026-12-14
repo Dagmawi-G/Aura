@@ -427,6 +427,11 @@ const OrderDetail = ({ url }) => {
                 <span className="verify-badge-amount">{order.prepaymentAmount || 0} {currency}</span>
               </div>
               <div className="proof-verify-details-grid">
+                {/* Name on the account that paid: what to look for in the bank app */}
+                <div className="verify-grid-item payer-name-item">
+                  <span className="v-label">👤 Payer's Name:</span>
+                  <strong className="v-val">{order.payerName || `${order.customerName} (not given)`}</strong>
+                </div>
                 <div className="verify-grid-item">
                   <span className="v-label">Transfer Channel:</span>
                   <strong className="v-val">{order.paymentMethod || "Bank Transfer"}</strong>
@@ -450,7 +455,13 @@ const OrderDetail = ({ url }) => {
               </div>
               {order.paymentVerification?.status !== "verified" && (
                 <div className="proof-verify-instruction">
-                  🔎 <strong>Verify Receipt:</strong> Confirm in your {order.paymentMethod || "banking"} app that the transaction below is an incoming transfer of at least <strong>{order.prepaymentAmount || 0} {currency}</strong>.
+                  🔎 <strong>Check this payment yourself:</strong> open your <strong>{order.paymentMethod || "bank"}</strong> app or SMS and find an incoming payment of at least{" "}
+                  <strong>{order.prepaymentAmount || 0} {currency}</strong>
+                  , made shortly before{" "}
+                  <strong>{new Date(order.createdAt || order.date).toLocaleString()}</strong>
+                  {order.payerName ? <>, from <strong>{order.payerName}</strong></> : <>, likely from <strong>{order.customerName}</strong></>}
+                  {order.paymentReference && <> (reference <strong className="code-font">{order.paymentReference}</strong>)</>}.
+                  {" "}Then press <strong>Confirm payment</strong> or <strong>Reject payment</strong> below.
                 </div>
               )}
             </div>
@@ -458,12 +469,12 @@ const OrderDetail = ({ url }) => {
             {order.paymentReference ? (
               <div className={`payment-check-box check-${order.paymentVerification?.status || "pending"}`}>
                 <div className="payment-check-head">
-                  <span className="v-label">Customer's Transaction ID / Receipt Link:</span>
+                  <span className="v-label">Transaction number:</span>
                   <strong className="v-val code-font payment-check-ref">{order.paymentReference}</strong>
                 </div>
                 {order.paymentVerification?.status === "verified" ? (
                   <p className="payment-check-status">
-                    ✅ Checked automatically against the official {order.paymentMethod} receipt
+                    ✅ <strong>Payment confirmed</strong> automatically with the official {order.paymentMethod} receipt
                     {order.paymentVerification.receipt?.amount != null && (
                       <> — {order.paymentVerification.receipt.amount} {currency} received</>
                     )}
@@ -473,11 +484,14 @@ const OrderDetail = ({ url }) => {
                     {order.paymentVerification.receipt?.paidAt && (
                       <> on {new Date(order.paymentVerification.receipt.paidAt).toLocaleString()}</>
                     )}
+                    {order.paymentVerification.receipt?.receiverAccount && (
+                      <>, into your account {order.paymentVerification.receipt.receiverAccount}</>
+                    )}
                     .
                   </p>
                 ) : (
                   <p className="payment-check-status">
-                    ⚠️ Needs a manual check
+                    ⚠️ <strong>Check this payment yourself</strong>
                     {order.paymentVerification?.reasons?.length > 0 && (
                       <>: {order.paymentVerification.reasons.map((r) => r.message).join("; ")}</>
                     )}
@@ -486,6 +500,15 @@ const OrderDetail = ({ url }) => {
                 )}
               </div>
             ) : null}
+
+            {/* Payer's name now sits at the top of this card
+            {order.payerName && (
+              <div className="payment-check-head" style={{ marginTop: "0.6rem" }}>
+                <span className="v-label">👤 Paid from someone else's account:</span>
+                <strong className="v-val">{order.payerName}</strong>
+              </div>
+            )}
+            */}
 
             {order.paymentProof ? (
               <div className="proof-thumbnail-wrap">
@@ -511,7 +534,19 @@ const OrderDetail = ({ url }) => {
             )}
 
             {/* Direct Payment Verification Action */}
-            <div className="proof-verify-action-bar" style={{ marginTop: "0.9rem" }}>
+            <div className="proof-verify-action-bar" style={{ marginTop: "0.9rem", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              {normalizeStatus(order.status) === "Ordered" && (
+                <button
+                  type="button"
+                  className="btn-reject-payment"
+                  onClick={() => {
+                    if (window.confirm("Reject this payment? The order will be cancelled.")) handleStatusChange("Cancelled");
+                  }}
+                  disabled={updatingStatus}
+                >
+                  ❌ Reject payment
+                </button>
+              )}
               {normalizeStatus(order.status) === "Ordered" ? (
                 <button
                   type="button"
@@ -519,7 +554,7 @@ const OrderDetail = ({ url }) => {
                   onClick={() => handleStatusChange("Payment Verified")}
                   disabled={updatingStatus}
                 >
-                  ✅ Mark Payment Verified
+                  ✅ Confirm payment
                 </button>
               ) : normalizeStatus(order.status) === "Payment Verified" || normalizeStatus(order.status) === "Completed" ? (
                 <div
@@ -640,6 +675,12 @@ const OrderDetail = ({ url }) => {
                               {comp.selectedOption.name}
                               {comp.selectedOption.extraPrice > 0 ? ` (+${comp.selectedOption.extraPrice} ${currency})` : ""}
                             </span>
+                          </div>
+                        )}
+
+                        {comp.type === "mirror" && !comp.initials && (
+                          <div className="custom-print-box plain">
+                            <span className="custom-print-label">No letter on the mirror</span>
                           </div>
                         )}
 

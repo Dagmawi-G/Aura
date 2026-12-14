@@ -1133,3 +1133,37 @@
     max-height: 70dvh;
   }
 }
+
+/* Reject a payment that could not be found (cancels the order) */
+.btn-reject-payment {
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.btn-reject-payment:hover {
+  background: #fee2e2;
+}
+.btn-reject-payment:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.proof-verify-action-bar .btn-verify-success {
+  flex: 1;
+}
+
+/* Payer's name spans the whole row and stands out: it is what you look for in the bank app */
+.verify-grid-item.payer-name-item {
+  grid-column: 1 / -1;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+}
+.verify-grid-item.payer-name-item .v-val {
+  font-size: 1.05rem;
+}

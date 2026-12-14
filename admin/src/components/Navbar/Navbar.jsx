@@ -37,7 +37,10 @@ const Navbar = ({ url }) => {
     <header className="admin-navbar">
       <div className="admin-nav-container">
         <div className="admin-brand">
-          <div className="brand-badge">A</div>
+          {/* <div className="brand-badge">A</div> */}
+            <div className="brand-badge has-logo">
+              <img src="/aura-logo.png" alt="Aura Collection" />
+            </div>
           <div className="brand-text-wrap">
             <span className="brand-title">AURA COLLECTION</span>
             <span className="brand-subtitle">Admin Control Panel</span>

@@ -233,3 +233,18 @@
   justify-content: center;
   gap: 0.35rem;
 }
+
+/* The Aura Collection logo in place of the "A" badge */
+.login-brand-badge.has-logo {
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  background: #fdf4ef;
+  overflow: hidden;
+}
+.login-brand-badge.has-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
