@@ -1449,3 +1449,12 @@
   background: var(--primary);
   color: #ffffff;
 }
+
+/* Pickup / delivery day notes: red, with the days in bold */
+.field-hint.important-hint {
+  color: #b91c1c;
+  font-weight: 500;
+}
+.field-hint.important-hint strong {
+  font-weight: 800;
+}

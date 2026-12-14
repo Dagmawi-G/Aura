@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { StoreContext, getImageUrl } from "../../context/StoreContext";
 import { toast } from "react-toastify";
 import "./CartItemDetails.css";
-import { componentsOf, describeComponents, componentPhotos, cartItemUnitPrice, MUG_NAME_FEE } from "../../utils/itemTypes";
+import { componentsOf, describeComponents, componentPhotos, chosenMugImage, cartItemUnitPrice, MUG_NAME_FEE } from "../../utils/itemTypes";
 
 const CartItemDetails = () => {
   const { cartItemId } = useParams();
@@ -250,6 +250,12 @@ const CartItemDetails = () => {
                     <strong>{line}</strong>
                   </div>
                 ))}
+                {chosenMugImage(item) && (
+                  <div className="personalisation-row">
+                    <span className="personalisation-label">☕ Your mug</span>
+                    <img src={getImageUrl(chosenMugImage(item), url)} alt="The mug you chose" className="personalisation-photo" />
+                  </div>
+                )}
                 {componentPhotos(item).map((c) => (
                   <div key={c.type} className="personalisation-row">
                     <span className="personalisation-label">📷 Photo ({c.type})</span>
@@ -269,7 +275,7 @@ const CartItemDetails = () => {
           <div className="editor-card aura-glass">
             <div className="editor-card-header">
               <h3 className="editor-section-title">
-                ✍️ Written Name <span className="optional-tag">(Optional, +{MUG_NAME_FEE} {settings.currency})</span>
+                ✍️ Written Name <span className="optional-tag">{(item.components || []).length > 1 ? "(Optional)" : `(Optional, +${MUG_NAME_FEE} ${settings.currency})`}</span>
               </h3>
               <span className={`char-counter ${customText.length >= 7 ? "limit-reached" : ""}`}>
                 {customText.length} / 7

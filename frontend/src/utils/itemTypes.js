@@ -28,9 +28,10 @@ export const componentsOf = (item) =>
 export const componentsLabel = (item) =>
   componentsOf(item).map((c) => `${componentInfo(c.type).icon} ${componentInfo(c.type).label}`).join(" · ");
 
-// Active choices of one gift: colours, chocolate types or wines
+// Active choices of one gift: mug looks, colours, chocolate types or wines
 export const getComponentOptions = (comp) => {
   const pick = (list) => (list || []).filter((opt) => opt.active !== false);
+  if (comp.type === "mug") return { kind: "mug", options: pick(comp.mugOptions) };
   if (COLOR_TYPES.includes(comp.type)) return { kind: "color", options: pick(comp.colorOptions) };
   if (comp.type === "candle") return { kind: "candle", options: pick(comp.candleOptions) };
   if (comp.type === "chocolate") return { kind: "chocolate", options: pick(comp.chocolateOptions) };
@@ -38,11 +39,11 @@ export const getComponentOptions = (comp) => {
   return { kind: "", options: [] };
 };
 
-// Extra charge when a name is written on the mug (must match backend/controllers/orderController.js)
+// Extra charge for a name written on a mug sold on its own; free when the mug is in a package (must match backend/controllers/orderController.js)
 export const MUG_NAME_FEE = 100;
-export const mugNameFee = (text) => (String(text || "").trim() ? MUG_NAME_FEE : 0);
+export const mugNameFee = (text, isPackage = false) => (!isPackage && String(text || "").trim() ? MUG_NAME_FEE : 0);
 
-// Price of one cart item: package price + chosen options + the mug name fee.
+// Price of one cart item: its price + chosen options + the name fee (single mug only).
 // Items saved before basePrice existed keep their stored price.
 export const cartItemUnitPrice = (item, customText = item?.customText) => {
   if (item?.basePrice == null) return Number(item?.price) || 0;
@@ -51,7 +52,8 @@ export const cartItemUnitPrice = (item, customText = item?.customText) => {
     0
   );
   const hasMug = (item.components || []).some((c) => c.type === "mug") || !(item.components || []).length;
-  return Number(item.basePrice) + optionExtras + (hasMug ? mugNameFee(customText) : 0);
+  const isPackage = (item.components || []).length > 1;
+  return Number(item.basePrice) + optionExtras + (hasMug ? mugNameFee(customText, isPackage) : 0);
 };
 
 // Swatch colour: the one the admin picked, else the colour name itself ("Pink", "Navy Blue"), else grey
@@ -63,6 +65,7 @@ export const swatchColor = (opt) => {
 };
 
 export const OPTION_LABELS = {
+  mug: "☕ Mug",
   color: "🎨 Colour",
   candle: "🕯️ Candle",
   chocolate: "🍫 Chocolate",
@@ -72,6 +75,10 @@ export const OPTION_LABELS = {
 // "KD" -> "K & D" for wine glasses
 export const formatInitials = (comp) =>
   comp?.type === "wineglass" && comp?.initials?.length === 2 ? `${comp.initials[0]} & ${comp.initials[1]}` : comp?.initials || "";
+
+// Photo of the mug the customer picked (mugs are told apart by their look, not a name)
+export const chosenMugImage = (item) =>
+  (item?.components || []).find((c) => c.type === "mug" && c.selectedOption?.image)?.selectedOption.image || "";
 
 // The customer photos in a cart / order item
 export const componentPhotos = (item) => (item?.components || []).filter((c) => c.uploadedImage);

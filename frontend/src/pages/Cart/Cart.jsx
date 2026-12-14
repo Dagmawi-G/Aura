@@ -2,7 +2,7 @@ import React, { useContext } from "react";
 import "./Cart.css";
 import { StoreContext, getImageUrl } from "../../context/StoreContext";
 import { useNavigate, Link } from "react-router-dom";
-import { componentsOf, describeComponents, componentPhotos } from "../../utils/itemTypes";
+import { componentsOf, describeComponents, componentPhotos, chosenMugImage } from "../../utils/itemTypes";
 
 const Cart = () => {
   const {
@@ -169,6 +169,14 @@ const Cart = () => {
                     {componentPhotos(item).map((c) => (
                       <img key={c.type} src={getImageUrl(c.uploadedImage, url)} alt={`Photo for ${c.type}`} className="cart-photo-thumb" />
                     ))}
+                  </div>
+                )}
+
+                {/* The mug they picked, shown by its photo */}
+                {chosenMugImage(item) && (
+                  <div className="cart-custom-print">
+                    <span className="print-label">☕ Your mug:</span>
+                    <img src={getImageUrl(chosenMugImage(item), url)} alt="The mug you chose" className="cart-photo-thumb" />
                   </div>
                 )}
 

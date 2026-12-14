@@ -1,6 +1,7 @@
 import axios from "axios";
 import { createContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
+import { cartItemUnitPrice } from "../utils/itemTypes";
 
 export const StoreContext = createContext(null);
 
@@ -110,7 +111,8 @@ const StoreContextProvider = (props) => {
   const [cartItems, setCartItems] = useState(() => {
     try {
       const saved = localStorage.getItem("aura_guest_cart");
-      return saved ? JSON.parse(saved) : [];
+      // Re-price saved items, so one added under older price rules matches what the server charges
+      return saved ? JSON.parse(saved).map((item) => ({ ...item, price: cartItemUnitPrice(item) })) : [];
     } catch (e) {
       return [];
     }
@@ -235,7 +237,8 @@ const StoreContextProvider = (props) => {
   const [buyNowItem, setBuyNowItemState] = useState(() => {
     try {
       const saved = sessionStorage.getItem("aura_buy_now_item");
-      return saved ? JSON.parse(saved) : null;
+      const item = saved ? JSON.parse(saved) : null;
+      return item ? { ...item, price: cartItemUnitPrice(item) } : null;
     } catch (e) {
       return null;
     }

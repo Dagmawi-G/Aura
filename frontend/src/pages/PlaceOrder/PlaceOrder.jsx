@@ -663,10 +663,13 @@ const PlaceOrder = () => {
                       );
                     })}
                   </div>
-                  <span className="field-hint">
-                    {deliveryType === "Pickup"
-                      ? "Pickup is available from tomorrow onwards."
-                      : "We deliver on Tuesdays and Fridays."}
+                  {/* Shown in red, with the days in bold */}
+                  <span className="field-hint important-hint">
+                    {deliveryType === "Pickup" ? (
+                      <>Pickup is available from <strong>tomorrow</strong> onwards.</>
+                    ) : (
+                      <>We deliver on <strong>Tuesdays</strong> and <strong>Fridays</strong>.</>
+                    )}
                   </span>
                 </div>
               )}

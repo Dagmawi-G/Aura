@@ -87,9 +87,11 @@ input, textarea, select {
 .app {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 0 1.5rem 5rem;
+  /* was 0 1.5rem 5rem: the extra room was for the bottom bar, which computers do not show */
+  padding: 0 1.5rem 1.5rem;
   width: 100%;
-  min-height: calc(100vh - 180px);
+  /* was min-height: calc(100vh - 180px), which stretched short pages and left a big gap above the footer */
+  flex: 1 0 auto;
 }
 
 @keyframes fadeIn {
@@ -172,4 +174,13 @@ html {
   .app {
     padding: 0 0.75rem 4rem;
   }
+}
+
+/* The page (navbar, content, footer) fills at least the screen: the content only grows into
+   whatever room the footer leaves, so short pages keep the footer at the bottom without a big gap */
+div:has(> .app) {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }

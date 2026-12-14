@@ -2,7 +2,7 @@
   background: #26160d;
   color: #d8cec4;
   border-top: 1px solid rgba(161, 92, 30, 0.2);
-  margin-top: 4rem;
+  margin-top: 1.5rem; /* was 4rem */
   padding: 3.5rem 1.5rem 2rem;
   width: 100%;
 }

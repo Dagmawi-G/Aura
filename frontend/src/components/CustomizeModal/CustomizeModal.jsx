@@ -31,6 +31,11 @@ const makeColorIcon = (color) => L.divIcon({
   popupAnchor: [0, -9],
 });
 
+// Design customers see: 1 = the original scrolling window (every gift open), 2 = folding gifts with the
+// espresso header band, 3 = step by step.
+// Design 1 was chosen; 2 and 3 are kept here unused.
+const DEFAULT_CUSTOMIZE_LAYOUT = 1;
+
 const CustomizeModal = ({ product, isOpen, onClose }) => {
   const navigate = useNavigate();
   const {
@@ -69,22 +74,46 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   const [choices, setChoices] = useState({});
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
+  // Compact layout: one gift section open at a time (the first one to start), and a photo shown large when tapped
+  const [openGift, setOpenGift] = useState("");
+  const [zoomImage, setZoomImage] = useState("");
+  // Which design is shown (1 original scrolling, 2 folding with header band, 3 step by step).
+  const layout = DEFAULT_CUSTOMIZE_LAYOUT;
+  // Used by the localhost design switcher while the designs were being compared:
+  // const [layout, setLayoutState] = useState(() => {
+  //   const saved = Number(localStorage.getItem("aura_customize_layout"));
+  //   return [1, 2, 3].includes(saved) && import.meta.env.DEV ? saved : DEFAULT_CUSTOMIZE_LAYOUT;
+  // });
+  // const setLayout = (value) => {
+  //   setLayoutState(value);
+  //   localStorage.setItem("aura_customize_layout", String(value));
+  // };
+  // Step by step (design 3, packages only): which gift is shown; components.length = the review step
+  const [step, setStep] = useState(0);
+  const stepperOn = layout === 3 && components.length > 1;
+  useEffect(() => {
+    if (isOpen && product) setOpenGift(componentsOf(product)[0]?.type || "");
+    if (isOpen) setStep(0);
+    if (!isOpen) setZoomImage("");
+  }, [isOpen, product]);
+
   const updateChoice = (type, patch) => {
     setChoices((prev) => ({ ...prev, [type]: { ...(prev[type] || {}), ...patch } }));
     setValidationError("");
   };
 
-  // Colours and chocolate start on their first option; the customer can change it (wine stays optional)
+  // Mugs, colours, candles and chocolate start on the default the admin marked, or else the first option; the customer can change it (wine stays optional)
   useEffect(() => {
     if (!isOpen || !product) return;
     setChoices((prev) => {
       let next = prev;
       for (const comp of components) {
-        if (!COLOR_TYPES.includes(comp.type) && comp.type !== "chocolate" && comp.type !== "candle") continue;
+        if (!COLOR_TYPES.includes(comp.type) && !["mug", "chocolate", "candle"].includes(comp.type)) continue;
         const { options } = getComponentOptions(comp);
         const current = prev[comp.type]?.selectedOptionId;
         if (options.length === 0 || options.some((o) => String(o._id) === current)) continue;
-        next = { ...next, [comp.type]: { ...(prev[comp.type] || {}), selectedOptionId: String(options[0]._id) } };
+        const start = options.find((o) => o.isDefault) || options[0];
+        next = { ...next, [comp.type]: { ...(prev[comp.type] || {}), selectedOptionId: String(start._id) } };
       }
       return next;
     });
@@ -97,10 +126,10 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     const opt = options.find((o) => String(o._id) === choices[comp.type]?.selectedOptionId);
     return opt ? { kind, opt } : null;
   };
-  // Chosen options plus the fee for a written name on the mug
+  // Chosen options plus the fee for a written name (single mug only; free in a package)
   const extrasTotal =
     components.reduce((sum, comp) => sum + (Number(chosenOption(comp)?.opt.extraPrice) || 0), 0) +
-    (hasMug ? mugNameFee(customText) : 0);
+    (hasMug ? mugNameFee(customText, components.length > 1) : 0);
   const [isOutsideAddis, setIsOutsideAddis] = useState(false);
   // Quantity is always 1 per cart item — add another item to the cart for more
 
@@ -553,6 +582,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     // Wine glass initials and date are optional; only half-filled initials are refused
     if (comp.type === "wineglass" && c.initials && !/^[A-Z]{2}$/.test(c.initials)) return "Please enter both initials (A-Z) for the wine glasses, or leave them empty.";
     // if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";
+    if (comp.type === "mug" && hasOptions && !chosenOption(comp)) return "Please choose a mug ☕";
     if (COLOR_TYPES.includes(comp.type) && hasOptions && !chosenOption(comp)) return `Please choose a colour for the ${label} 🎨`;
     if (comp.type === "candle" && hasOptions && !chosenOption(comp)) return "Please choose a candle 🕯️";
     if (comp.type === "chocolate" && hasOptions && !chosenOption(comp)) return "Please choose a chocolate type 🍫";
@@ -570,7 +600,22 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   };
 
   // Scroll to the gift that still needs filling in, focus its field and flash it
-  const goToIncompleteGift = (type) => {
+  const goToIncompleteGift = (type, alreadyOpened = false) => {
+    // Step by step: go to that gift's step first
+    if (type && !alreadyOpened && stepperOn) {
+      const idx = components.findIndex((c) => c.type === type);
+      if (idx >= 0 && idx !== step) {
+        setStep(idx);
+        setTimeout(() => goToIncompleteGift(type, true), 80);
+        return;
+      }
+    }
+    // Open that gift's section first, then find the field once it is on screen
+    if (type && !alreadyOpened && openGift !== type) {
+      setOpenGift(type);
+      setTimeout(() => goToIncompleteGift(type, true), 80);
+      return;
+    }
     const block = document.querySelector(`[data-gift="${type}"]`);
     if (!block) return;
     const field = block.querySelector("input:not([type=hidden]), .color-swatch, .option-choice-card");
@@ -649,6 +694,14 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
       // customerCoordinates,
     };
 
+    // Step by step: the customer already saw the review step, so go straight to Order & Pay
+    if (directCheckout && stepperOn) {
+      startBuyNow(payload);
+      onClose();
+      navigate("/order");
+      return;
+    }
+
     // Order & Pay: show the customer a preview of the order first
     if (directCheckout) {
       setPreviewItem(payload);
@@ -677,6 +730,22 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   // A single colour item previews the chosen colour's photo; a package always shows its own photo
   const previewOption = !isPackage ? chosenOption(components[0])?.opt : null;
   // const itemTotal = itemPrice + (deliveryType === "Delivery" ? deliveryFee : 0);
+
+  // What was chosen for one gift, in a few words ("AURA" · 2 stickers, K, Black)
+  const giftSummary = (comp) => {
+    const c = choices[comp.type] || {};
+    return [
+      comp.type === "mug" && customText ? `"${customText}"` : "",
+      comp.type === "mug" && selectedStickers.length
+        ? `${selectedStickers.length} sticker${selectedStickers.length > 1 ? "s" : ""}`
+        : "",
+      c.initials || "",
+      c.memorableDate || "",
+      chosenOption(comp)?.opt?.name || ""
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
 
 
   // Stickers and written name for the mug
@@ -827,7 +896,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
             <div className="cust-section-box">
               <div className="section-title-row">
                 <label className="cust-section-title">
-                  ✍️ Written Name <span className="optional-tag">(Optional, +{MUG_NAME_FEE} {settings.currency})</span>
+                  ✍️ Written Name <span className="optional-tag">{components.length > 1 ? "(Optional)" : `(Optional, +${MUG_NAME_FEE} ${settings.currency})`}</span>
                 </label>
                 <span 
                   className="char-count-badge" 
@@ -858,22 +927,121 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
 
   return ReactDOM.createPortal(
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="customize-modal-card fade-in" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`customize-modal-card fade-in layout-${layout} cm-styled`}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Mobile Grab Bar */}
         <div className="sheet-grab-bar mobile-only">
           <div className="grab-pill"></div>
         </div>
 
-        {/* Header */}
-        <div className="customize-modal-header">
+        {/* Header — design 1: plain title */}
+        {/* Design 1 used to have this plain white title; it now shares the header band below */}
+        {false && layout === 1 && (
+          <div className="customize-modal-header">
+            <div className="header-text-block">
+              <h2 className="cust-product-title">Customize {product.name}</h2>
+            </div>
+            <button className="modal-close-btn" onClick={onClose} aria-label="Close">✕</button>
+          </div>
+        )}
+        {/* Header band (designs 2 and 3): photo, name and price of what is being personalised */}
+        {/* Header band: every design */}
+        {(
+        <div className="customize-modal-header cust-hero-header">
+          <button
+            type="button"
+            className="cust-hero-thumb"
+            onClick={() => setZoomImage(previewOption?.image || product.image)}
+            aria-label="See the photo larger"
+          >
+            <img src={getImageUrl(previewOption?.image || product.image, url)} alt={product.name} />
+          </button>
           <div className="header-text-block">
-            <h2 className="cust-product-title">Customize {product.name}</h2>
+            <span className="cust-hero-kicker">✨ Personalise your gift</span>
+            {/* <h2 className="cust-product-title">Customize {product.name}</h2> */}
+            <h2 className="cust-product-title">{product.name}</h2>
+            <span className="cust-hero-price">
+              {itemPrice} <small>{settings.currency}</small>
+            </span>
           </div>
           <button className="modal-close-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
+        )}
 
         <div className="customize-modal-body">
-          {/* Top Live Preview Banner */}
+          {/* Design switcher, used while comparing the designs (design 1 was chosen)
+          {import.meta.env.DEV && (
+            <div className="layout-switcher">
+              <span>Design:</span>
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={layout === n ? "active" : ""}
+                  onClick={() => {
+                    setLayout(n);
+                    setStep(0);
+                  }}
+                >
+                  {n === 1 ? "1 Scrolling" : n === 2 ? "2 Folding" : "3 Step by step"}
+                </button>
+              ))}
+            </div>
+          )}
+          */}
+
+          {/* Design 1: small photo, name and price row; designs 2 and 3 show these in the header band */}
+          {product.description && !(stepperOn && step > 0) && (
+            <p className="cust-hero-desc">{product.description}</p>
+          )}
+          {/* Design 1 (the original scrolling window): the big photo with name and price at the top */}
+          {/* Not shown now: the header band already has the photo, name and price */}
+          {false && layout === 1 && (
+            <div className="live-preview-box">
+              <div className="preview-image-container">
+                <img
+                  src={getImageUrl(previewOption?.image || product.image, url)}
+                  alt={previewOption ? `${product.name} — ${previewOption.name}` : product.name}
+                  className="preview-base-img"
+                />
+                {!isPackage && hasMug && customText && (
+                  <div className={`live-custom-text-overlay ${fontStyle.toLowerCase()}`}>
+                    <span>{customText}</span>
+                  </div>
+                )}
+              </div>
+              <div className="preview-meta">
+                <h3 className="product-modal-name">{product.name}</h3>
+                <p className="product-modal-price">
+                  {itemPrice} <span className="currency-tag">{settings.currency}</span>
+                </p>
+                {product.description && <p className="product-modal-desc">{product.description}</p>}
+              </div>
+            </div>
+          )}
+
+          {/* Small photo / name / price row (an earlier compact version, not used now) */}
+          <div className="compact-product-row" hidden>
+            <button
+              type="button"
+              className="compact-product-thumb"
+              onClick={() => setZoomImage(previewOption?.image || product.image)}
+              aria-label="See the photo larger"
+            >
+              <img src={getImageUrl(previewOption?.image || product.image, url)} alt={product.name} />
+            </button>
+            <div className="compact-product-info">
+              <h3>{product.name}</h3>
+              <p>
+                {itemPrice} <span className="currency-tag">{settings.currency}</span>
+              </p>
+              {product.description && <span className="compact-product-desc">{product.description}</span>}
+            </div>
+          </div>
+
+          {/* Top Live Preview Banner — replaced by the compact row above (kept for reference)
           <div className="live-preview-box">
             <div className="preview-image-container">
               <img
@@ -898,28 +1066,241 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
               )}
             </div>
           </div>
+          */}
+
+          {/* Step by step: the steps along the top (tap one to jump to it) */}
+          {stepperOn && (
+            <div className="step-bar">
+              {[...components, { type: "__review" }].map((comp, idx) => {
+                const isReview = comp.type === "__review";
+                const info = isReview ? { icon: "👀", label: "Review" } : componentInfo(comp.type);
+                const done = !isReview && !giftError(comp);
+                return (
+                  <button
+                    key={comp.type}
+                    type="button"
+                    className={`step-dot ${idx === step ? "current" : ""} ${done ? "done" : ""}`}
+                    onClick={() => setStep(idx)}
+                    title={info.label}
+                  >
+                    <span className="step-dot-icon">{done && idx !== step ? "✓" : info.icon}</span>
+                    <span className="step-dot-label">{info.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Form Sections */}
           <div className="cust-form-sections">
             {/* One block per gift in the package */}
-            {components.map((comp) => (
-              <div key={comp.type} data-gift={comp.type} className={isPackage ? "gift-component-block" : ""}>
-                {isPackage && (
-                  <div className="gift-component-header">
-                    <span>{componentInfo(comp.type).icon}</span> {componentInfo(comp.type).label}
+            {/* Packages: one folding section per gift — tap a gift to open it; "Next" moves on to the following one */}
+            {components.map((comp, idx) => {
+              const info = componentInfo(comp.type);
+              // Design 1 shows every gift open, one after another (no folding)
+              const isGiftOpen = !isPackage || stepperOn || layout === 1 || openGift === comp.type;
+              const chosen = chosenOption(comp)?.opt;
+              const thumb = chosen?.image || comp.image || "";
+              const done = !giftError(comp);
+              const nextComp = components[idx + 1];
+              // Short summary shown on a closed gift ("Red", "Name: AURA", "Initial: K")
+              const summary = giftSummary(comp);
+              // Step by step: only the current gift is shown
+              if (stepperOn && idx !== step) return null;
+              return (
+                <div
+                  key={comp.type}
+                  data-gift={comp.type}
+                  className={
+                    !isPackage
+                      ? ""
+                      : layout === 1
+                      ? "gift-component-block gift-fold gift-scroll-card"
+                      : `gift-component-block gift-fold ${isGiftOpen ? "open" : ""}`
+                  }
+                >
+                  {/* Step by step: the gift's photo and name, with "Step 2 of 5" */}
+                  {stepperOn && (
+                    <div className="gift-fold-header step-gift-header">
+                      {thumb ? (
+                        <button
+                          type="button"
+                          className="gift-fold-thumb"
+                          onClick={() => setZoomImage(thumb)}
+                          aria-label={`See the ${info.label} photo larger`}
+                        >
+                          <img src={getImageUrl(thumb, url)} alt={info.label} />
+                        </button>
+                      ) : (
+                        <span className="gift-fold-thumb icon">{info.icon}</span>
+                      )}
+                      <div className="gift-fold-title">
+                        <span className="gift-fold-name">
+                          {info.icon} {info.label}
+                        </span>
+                        <span className="gift-fold-summary">
+                          Step {idx + 1} of {components.length}
+                        </span>
+                      </div>
+                      <span className={`gift-fold-status ${done ? "done" : ""}`}>{done ? "✓" : "!"}</span>
+                    </div>
+                  )}
+                  {/* Design 1: the gift's name and ✓ on a title row; its big photo and fields follow, always open */}
+                  {isPackage && layout === 1 && (
+                    <div className="gift-fold-header">
+                      <span className="gift-fold-thumb icon">{info.icon}</span>
+                      <div className="gift-fold-title">
+                        <span className="gift-fold-name">{info.label}</span>
+                      </div>
+                      <span className={`gift-fold-status ${done ? "done" : ""}`}>{done ? "✓" : "!"}</span>
+                    </div>
+                  )}
+                  {isPackage && !stepperOn && layout !== 1 && (
+                    <div className="gift-fold-header">
+                      {thumb ? (
+                        <button
+                          type="button"
+                          className="gift-fold-thumb"
+                          onClick={() => setZoomImage(thumb)}
+                          aria-label={`See the ${info.label} photo larger`}
+                        >
+                          <img src={getImageUrl(thumb, url)} alt={info.label} />
+                        </button>
+                      ) : (
+                        <span className="gift-fold-thumb icon">{info.icon}</span>
+                      )}
+                      <button
+                        type="button"
+                        className="gift-fold-title"
+                        onClick={() => setOpenGift(isGiftOpen ? "" : comp.type)}
+                        aria-expanded={isGiftOpen}
+                      >
+                        <span className="gift-fold-name">
+                          {info.icon} {info.label}
+                        </span>
+                        {!isGiftOpen && summary && <span className="gift-fold-summary">{summary}</span>}
+                      </button>
+                      <span className={`gift-fold-status ${done ? "done" : ""}`}>{done ? "✓" : "!"}</span>
+                      {/* Arrow: design 1 a plain arrow (tap the name), design 2 a button that opens / closes this gift */}
+                      {layout === 1 ? (
+                        <span className="gift-fold-chevron">{isGiftOpen ? "▴" : "▾"}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`gift-fold-chevron ${isGiftOpen ? "open" : ""}`}
+                          onClick={() => setOpenGift(isGiftOpen ? "" : comp.type)}
+                          aria-expanded={isGiftOpen}
+                          aria-label={isGiftOpen ? `Close ${info.label}` : `Open ${info.label}`}
+                        >
+                          ▾
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {isGiftOpen && (
+                    <div className="gift-fold-body">
+                      <GiftComponentFields
+                        comp={comp}
+                        value={choices[comp.type] || {}}
+                        onChange={(patch) => updateChoice(comp.type, patch)}
+                        url={url}
+                        currency={settings.currency}
+                        onUploadingChange={setUploadingPhoto}
+                        hidePhoto={isPackage && layout !== 1}
+                      />
+                      {comp.type === "mug" && renderMugSections()}
+                      {/* "Next" button: design 1 only (design 2 uses the arrows, design 3 the footer buttons) */}
+                      {/* "Next" button: not used (design 2 uses the arrows, design 3 the footer buttons) */}
+                      {false && isPackage && nextComp && (
+                        <button
+                          type="button"
+                          className="gift-fold-next"
+                          onClick={() => {
+                            const message = giftError(comp);
+                            if (message) {
+                              toast.error(message);
+                              goToIncompleteGift(comp.type, true);
+                              return;
+                            }
+                            setOpenGift(nextComp.type);
+                            setTimeout(() => {
+                              document
+                                .querySelector(`[data-gift="${nextComp.type}"]`)
+                                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                            }, 60);
+                          }}
+                        >
+                          Next: {componentInfo(nextComp.type).icon} {componentInfo(nextComp.type).label} ›
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Step by step, last step: review everything before Add to Cart / Order & Pay */}
+            {stepperOn && step === components.length && (
+              <div className="step-review">
+                <h4 className="step-review-title">👀 Review your gift</h4>
+                {components.map((comp, idx) => {
+                  const info = componentInfo(comp.type);
+                  const thumb = chosenOption(comp)?.opt?.image || comp.image || "";
+                  const message = giftError(comp);
+                  return (
+                    <div key={comp.type} className={`step-review-row ${message ? "missing" : ""}`}>
+                      {thumb ? (
+                        <img className="gift-fold-thumb" src={getImageUrl(thumb, url)} alt={info.label} />
+                      ) : (
+                        <span className="gift-fold-thumb icon">{info.icon}</span>
+                      )}
+                      <div className="step-review-text">
+                        <strong>
+                          {info.icon} {info.label}
+                        </strong>
+                        <span>{message || giftSummary(comp) || "As shown"}</span>
+                      </div>
+                      <button type="button" className="step-review-change" onClick={() => setStep(idx)}>
+                        Change
+                      </button>
+                    </div>
+                  );
+                })}
+                <div className="step-review-prices">
+                  <div>
+                    <span>Package price</span>
+                    <span>
+                      {product.price} {settings.currency}
+                    </span>
                   </div>
-                )}
-                <GiftComponentFields
-                  comp={comp}
-                  value={choices[comp.type] || {}}
-                  onChange={(patch) => updateChoice(comp.type, patch)}
-                  url={url}
-                  currency={settings.currency}
-                  onUploadingChange={setUploadingPhoto}
-                />
-                {comp.type === "mug" && renderMugSections()}
+                  {hasMug && mugNameFee(customText, isPackage) > 0 && (
+                    <div>
+                      <span>+ Written name on the mug</span>
+                      <span>
+                        {MUG_NAME_FEE} {settings.currency}
+                      </span>
+                    </div>
+                  )}
+                  {components
+                    .map((comp) => chosenOption(comp)?.opt)
+                    .filter((opt) => Number(opt?.extraPrice) > 0)
+                    .map((opt) => (
+                      <div key={opt._id}>
+                        <span>+ {opt.name}</span>
+                        <span>
+                          {opt.extraPrice} {settings.currency}
+                        </span>
+                      </div>
+                    ))}
+                  <div className="step-review-total">
+                    <span>Item total</span>
+                    <span>
+                      {itemPrice} {settings.currency}
+                    </span>
+                  </div>
+                </div>
               </div>
-            ))}
+            )}
 
             {/* ── Delivery map section: pickup / delivery is now chosen on the Order & Pay page. ──
                 Kept for reference. To restore, remove this wrapper and un-escape the inner comment ends (star-backslash-slash). ──
@@ -1210,7 +1591,41 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
           )}
           */}
 
+          {/* Step by step: Back / Next until the review step */}
+          {stepperOn && step < components.length && (
+            <div className="footer-action-buttons">
+              {step > 0 && (
+                <button type="button" className="btn-add-cart" onClick={() => setStep(step - 1)}>
+                  ‹ Back
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-proceed-checkout"
+                disabled={uploadingPhoto}
+                onClick={() => {
+                  const message = giftError(components[step]);
+                  if (message) {
+                    toast.error(message);
+                    goToIncompleteGift(components[step].type, true);
+                    return;
+                  }
+                  setStep(step + 1);
+                  document.querySelector(".customize-modal-body")?.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                {step === components.length - 1 ? "Review ›" : "Next ›"}
+              </button>
+            </div>
+          )}
+
+          {(!stepperOn || step === components.length) && (
           <div className="footer-action-buttons">
+            {stepperOn && (
+              <button type="button" className="btn-add-cart step-back-btn" onClick={() => setStep(step - 1)} aria-label="Back">
+                ‹
+              </button>
+            )}
             <button
               type="button"
               className="btn-add-cart"
@@ -1228,7 +1643,16 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
               Order & Pay →
             </button>
           </div>
+          )}
         </div>
+
+        {/* A photo shown large after tapping a small one */}
+        {zoomImage && (
+          <div className="photo-zoom-overlay" onClick={() => setZoomImage("")}>
+            <img src={getImageUrl(zoomImage, url)} alt="" />
+            <button type="button" className="modal-close-btn" aria-label="Close photo">✕</button>
+          </div>
+        )}
 
         {/* Preview of the order before going to Order & Pay */}
         {previewItem && (

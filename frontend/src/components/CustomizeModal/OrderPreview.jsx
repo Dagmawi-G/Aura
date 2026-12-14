@@ -1,4 +1,5 @@
 import React from "react";
+import ReactDOM from "react-dom";
 import { getImageUrl } from "../../context/StoreContext";
 import { componentInfo, formatInitials, swatchColor, MUG_NAME_FEE, mugNameFee } from "../../utils/itemTypes";
 
@@ -15,8 +16,15 @@ import { componentInfo, formatInitials, swatchColor, MUG_NAME_FEE, mugNameFee } 
 const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm }) => {
   const extras = (item.components || []).filter((c) => Number(c.selectedOption?.extraPrice) > 0);
 
-  return (
-    <div className="order-preview-overlay" onClick={onEdit}>
+  // Drawn over the whole screen (not inside the customise window), so it is never squeezed
+  return ReactDOM.createPortal(
+    <div
+      className="order-preview-overlay"
+      onClick={(e) => {
+        e.stopPropagation();
+        onEdit();
+      }}
+    >
       <div className="order-preview-card fade-in" onClick={(e) => e.stopPropagation()}>
         <div className="order-preview-header">
           <h3>👀 Preview Your Order</h3>
@@ -49,6 +57,7 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
                     {info.icon} {info.label}
                   </strong>
 
+                  {opt?.kind === "mug" && <span>☕ {opt.name}</span>}
                   {comp.type === "mug" && (
                     <>
                       <span>✍️ Name: {comp.customText ? `"${comp.customText}"` : "None"}</span>
@@ -90,7 +99,7 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
                 {item.basePrice} {currency}
               </span>
             </div>
-            {mugNameFee(item.customText) > 0 && (
+            {mugNameFee(item.customText, (item.components || []).length > 1) > 0 && (
               <div>
                 <span>+ Written name on the mug</span>
                 <span>
@@ -126,7 +135,8 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

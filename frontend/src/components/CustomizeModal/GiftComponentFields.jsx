@@ -11,9 +11,11 @@ import { getComponentOptions, swatchColor, componentInfo } from "../../utils/ite
  *   onChange      — receives a partial update
  *   url, currency, onUploadingChange
  */
-const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploadingChange }) => {
+const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploadingChange, hidePhoto = false }) => {
   const type = comp.type;
   const { kind: optionKind, options } = getComponentOptions(comp);
+  // Candles and mugs are picked from small photos, colours from colour dots
+  const pickByPhoto = optionKind === "candle" || optionKind === "mug";
   const initials = value.initials || "";
   const initialsLength = type === "wineglass" ? 2 : 1;
 
@@ -30,8 +32,9 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
 
   return (
     <>
-      {/* Photo of the mug / mirror / wine glasses, uploaded by the admin */}
-      {["mug", "mirror", "wineglass"].includes(type) && comp.image && (
+      {/* Photo of the mug / mirror / wine glasses, uploaded by the admin
+          (in a package it is the small photo on the gift's title row instead) */}
+      {!hidePhoto && ["mug", "mirror", "wineglass"].includes(type) && comp.image && !(type === "mug" && options.length > 0) && (
         <div className="cust-section-box gift-photo-preview">
           <img src={getImageUrl(comp.image, url)} alt={componentInfo(type).label} />
         </div>
@@ -112,14 +115,15 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
           <div className="section-title-row">
             <label className="cust-section-title">
               {optionKind === "color" && <>🎨 Choose a Colour</>}
+              {optionKind === "mug" && (options.length > 1 ? <>☕ Choose Your Mug</> : <>☕ Your Mug</>)}
               {optionKind === "candle" && <>🕯️ Choose Your Candle</>}
               {optionKind === "chocolate" && <>🍫 Choose Your Chocolate</>}
               {optionKind === "wine" && <>🍷 Add a Bottle of Wine (Optional)</>}
             </label>
           </div>
-          {/* Colours and candles: the chosen one's photo, with small choices below it
-              (colours as colour dots, candles as small photos) */}
-          {(optionKind === "color" || optionKind === "candle") && (() => {
+          {/* Mugs, colours and candles: the chosen one's photo, with small choices below it
+              (colours as colour dots, mugs and candles as small photos) */}
+          {(optionKind === "color" || pickByPhoto) && (() => {
             const selected = options.find((opt) => String(opt._id) === value.selectedOptionId);
             const shown = selected || options[0];
             return (
@@ -128,10 +132,12 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                   <div className="color-preview">
                     <img src={getImageUrl(shown.image, url)} alt={shown.name} />
                     <span className="color-preview-name">
-                      {selected ? selected.name : optionKind === "candle" ? "Tap a candle to choose" : "Tap a colour to choose"}
+                      {selected ? selected.name : pickByPhoto ? `Tap a ${optionKind} to choose` : "Tap a colour to choose"}
                     </span>
                   </div>
                 )}
+                {/* A single mug has nothing to choose, so only its photo shows */}
+                {!(optionKind === "mug" && options.length === 1) && (
                 <div className="color-swatch-row">
                   {options.map((opt) => {
                     const isSelected = String(opt._id) === value.selectedOptionId;
@@ -141,9 +147,9 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                         type="button"
                         title={opt.name}
                         aria-label={opt.name}
-                        className={`color-swatch ${optionKind === "candle" ? "photo-swatch" : ""} ${isSelected ? "selected" : ""}`}
+                        className={`color-swatch ${pickByPhoto ? "photo-swatch" : ""} ${optionKind === "mug" ? "mug-swatch" : ""} ${isSelected ? "selected" : ""}`}
                         style={
-                          optionKind === "candle"
+                          pickByPhoto
                             ? opt.image
                               ? { backgroundImage: `url(${getImageUrl(opt.image, url)})` }
                               : undefined
@@ -151,11 +157,12 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                         }
                         onClick={() => onChange({ selectedOptionId: String(opt._id) })}
                       >
-                        {optionKind === "candle" && !opt.image && "🕯️"}
+                        {pickByPhoto && !opt.image && (optionKind === "mug" ? "☕" : "🕯️")}
                       </button>
                     );
                   })}
                 </div>
+                )}
                 {selected && Number(selected.extraPrice) > 0 && (
                   <p className="cust-field-hint">+{selected.extraPrice} {currency}</p>
                 )}
@@ -163,7 +170,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
             );
           })()}
 
-          {optionKind !== "color" && optionKind !== "candle" && (
+          {optionKind !== "color" && !pickByPhoto && (
           <div className={`option-choice-grid ${optionKind}`}>
             {optionKind === "wine" && (
               <button

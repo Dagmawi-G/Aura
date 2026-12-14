@@ -732,3 +732,8 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
+
+/* Optional notes in red, like the customise window */
+.optional-tag {
+  color: #b91c1c;
+}

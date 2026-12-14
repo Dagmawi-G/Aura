@@ -259,3 +259,15 @@
     display: none;
   }
 }
+/* The bottom bar is for phones only; on computers the top bar already has the same links */
+@media (min-width: 769px) {
+  .mobile-bottom-nav {
+    display: none;
+  }
+}
+/* (Not used: a slimmer bottom bar for computers, from when it was shown there)
+@media (min-width: 769px) {
+  .mobile-bottom-nav { justify-content: center; gap: 2.5rem; padding: 0.5rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+  .mobile-nav-item { flex: 0 0 auto; flex-direction: row; gap: 8px; min-height: 40px; padding: 0.4rem 1rem; font-size: 0.85rem; }
+}
+*/
