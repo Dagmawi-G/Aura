@@ -578,7 +578,8 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     const hasOptions = getComponentOptions(comp).options.length > 0;
     // The mug and mirror photos are now uploaded by the admin, so customers no longer send one
     // if (comp.type === "mirror" && !c.uploadedImage) return "Please upload the photo for the mirror 📷";
-    if (comp.type === "mirror" && !/^[A-Z]$/.test(c.initials || "")) return "Please enter one initial letter (A-Z) for the mirror.";
+    // The mirror letter is optional now
+    // if (comp.type === "mirror" && !/^[A-Z]$/.test(c.initials || "")) return "Please enter one initial letter (A-Z) for the mirror.";
     // Wine glass initials and date are optional; only half-filled initials are refused
     if (comp.type === "wineglass" && c.initials && !/^[A-Z]{2}$/.test(c.initials)) return "Please enter both initials (A-Z) for the wine glasses, or leave them empty.";
     // if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";

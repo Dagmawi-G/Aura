@@ -12,7 +12,10 @@ const Footer = () => {
         {/* Left Column: Brand */}
         <div className="footer-brand-col">
           <div className="footer-brand-heading">
-            <div className="footer-crest">A</div>
+            {/* <div className="footer-crest">A</div> */}
+            <div className="footer-crest has-logo">
+              <img src="/aura-logo.png" alt="Aura Collection" />
+            </div>
             <div className="footer-brand-text">
               <span className="footer-brand-name">{settings.storeName || "Aura collection"}</span>
               <span className="footer-brand-tag">Custom Merchandise & Apparel</span>

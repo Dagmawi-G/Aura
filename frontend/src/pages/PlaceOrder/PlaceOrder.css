@@ -1458,3 +1458,10 @@
 .field-hint.important-hint strong {
   font-weight: 800;
 }
+
+/* "(Optional)" next to a field label */
+.payment-proof-card .optional-tag {
+  color: #b91c1c;
+  font-weight: 500;
+  font-size: 0.85em;
+}

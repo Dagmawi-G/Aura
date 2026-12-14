@@ -14,7 +14,10 @@ const Navbar = () => {
         <div className="client-navbar">
           {/* Brand Logo / Title */}
           <Link to="/" className="brand-logo-link">
-            <div className="brand-crest">A</div>
+            {/* <div className="brand-crest">A</div> */}
+            <div className="brand-crest has-logo">
+              <img src="/aura-logo.png" alt="Aura Collection" />
+            </div>
             <div className="brand-text">
               <span className="brand-name">{settings.storeName || "Aura collection"}</span>
               <span className="brand-tagline">Custom Merch & Apparel</span>

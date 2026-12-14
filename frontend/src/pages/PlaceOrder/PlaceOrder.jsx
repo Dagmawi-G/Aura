@@ -19,18 +19,18 @@ const referenceHintFor = (provider = "") => {
   if (/telebirr/i.test(provider)) {
     return {
       placeholder: "e.g. CHQ0FJ403O",
-      hint: "The transaction number from your Telebirr SMS, or the receipt link. Checked instantly."
+      hint: "Shown on your screenshot and in your Telebirr SMS. Checked instantly with Telebirr."
     };
   }
   if (/\bcbe\b|commercial bank/i.test(provider)) {
     return {
       placeholder: "e.g. https://mbreciept.cbe.com.et/... or FT24123ABC12",
-      hint: "The receipt link from your CBE SMS, or the FT reference. Checked instantly."
+      hint: "The FT reference on your screenshot, or the receipt link from your CBE SMS. Checked instantly with CBE."
     };
   }
   return {
     placeholder: "e.g. transaction / reference number",
-    hint: "The transaction reference from your bank receipt. The store confirms it shortly."
+    hint: "The reference shown on your screenshot. The store checks it in its bank app and confirms shortly."
   };
 };
 
@@ -113,8 +113,11 @@ const PlaceOrder = () => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [selectedPaymentAccount, setSelectedPaymentAccount] = useState("");
   const [paymentReference, setPaymentReference] = useState("");
-  // Proof of payment: "screenshot" (default, checked by the store) or "reference" (transaction ID, checked instantly)
-  const [proofMode, setProofMode] = useState("screenshot");
+  // Proof of payment: the screenshot plus the transaction number shown on it (both required)
+  // const [proofMode, setProofMode] = useState("screenshot");
+  const proofMode = "both";
+  // Name on the account that paid, when someone else paid (optional)
+  const [payerName, setPayerName] = useState("");
   const [paymentProof, setPaymentProof] = useState("");
   const [uploadingProof, setUploadingProof] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -302,12 +305,17 @@ const PlaceOrder = () => {
       toast.error("Please wait for your screenshot to finish uploading");
       return;
     }
-    if (proofMode === "reference" && !paymentReference.trim()) {
-      toast.error("Please enter the transaction ID or receipt link of your payment");
+    if (!paymentProof) {
+      toast.error("Please upload a screenshot of your payment");
       return;
     }
-    if (proofMode === "screenshot" && !paymentProof) {
-      toast.error("Please upload a screenshot of your payment");
+    // The transaction number is no longer asked for
+    // if (!paymentReference.trim()) {
+    //   toast.error("Please enter the transaction number shown on your payment screenshot");
+    //   return;
+    // }
+    if (!payerName.trim()) {
+      toast.error("Please enter the payer's name (the name on the account that paid)");
       return;
     }
 
@@ -328,8 +336,9 @@ const PlaceOrder = () => {
         // isUrgent,
         paymentMethod: selectedPaymentMethod,
         paymentAccount: selectedPaymentAccount,
-        paymentReference: proofMode === "reference" ? paymentReference.trim() : "",
-        paymentProof: proofMode === "screenshot" ? paymentProof : "",
+        paymentReference: paymentReference.trim(),
+        paymentProof: paymentProof,
+        payerName: payerName.trim(),
         notes: notes.trim(),
         items: cartItems
       });
@@ -516,7 +525,7 @@ const PlaceOrder = () => {
       <div className="checkout-header">
         <h1 className="page-heading">Pre-Payment & Order Submission</h1>
         <p className="page-subheading">
-          Complete transfer to any of our official accounts, enter the transaction ID or upload a screenshot, and submit for fulfillment
+          Complete transfer to any of our official accounts, upload a screenshot of the payment with the payer's name, and submit for fulfillment
         </p>
       </div>
 
@@ -1004,7 +1013,7 @@ const PlaceOrder = () => {
               <span className="label-req">* Required</span>
             </div>
 
-            {/* How the customer proves the payment */}
+            {/* How the customer proves the payment: now always the screenshot AND its transaction number
             <div className="proof-mode-toggle" role="tablist">
               <button
                 type="button"
@@ -1021,16 +1030,16 @@ const PlaceOrder = () => {
                 🔢 Transaction ID / Link
               </button>
             </div>
+            */}
 
             <p className="proof-desc">
               After transferring <strong>{prepaymentAmount} {settings.currency}</strong> to {selectedPaymentMethod || "Aura"},{" "}
-              {proofMode === "reference"
-                ? "paste the transaction ID or receipt link from your confirmation SMS"
-                : "upload a screenshot of the payment confirmation"}
+              upload a screenshot of the payment confirmation and enter the name on the account that paid.
             </p>
 
-            {proofMode === "screenshot" && (
+            {proofMode !== "reference" && (
               <div className="form-group">
+                <label className="form-label">📸 Payment screenshot</label>
                 <PhotoUpload
                   value={paymentProof}
                   onChange={setPaymentProof}
@@ -1040,13 +1049,15 @@ const PlaceOrder = () => {
                   onUploadingChange={setUploadingProof}
                 />
                 <span className="field-hint">
-                  The amount, date and transaction number must be visible. The store checks it and confirms your order shortly.
+                  The amount, date and transaction number must be visible.
                 </span>
               </div>
             )}
 
-            {proofMode === "reference" && (
+            {/* Transaction number: no longer asked for (the store checks each payment by the screenshot and payer's name)
+            {proofMode !== "screenshot" && (
             <div className="form-group">
+              <label className="form-label">🔢 Transaction number</label>
               <input
                 type="text"
                 className="form-input"
@@ -1062,6 +1073,25 @@ const PlaceOrder = () => {
               <span className="field-hint">{referenceHintFor(selectedPaymentMethod).hint}</span>
             </div>
             )}
+            */}
+
+            {/* The name on the account that paid: the store looks for it in its bank app */}
+            <div className="form-group">
+              <label className="form-label">
+                👤 Payer's name <span className="label-req">*</span>
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="Name on the account that paid"
+                value={payerName}
+                onChange={(e) => setPayerName(e.target.value)}
+                maxLength={80}
+                autoComplete="name"
+                required
+              />
+              <span className="field-hint">As it appears on the Telebirr or bank account that sent the money.</span>
+            </div>
 
             <button
               type="submit"
@@ -1072,7 +1102,7 @@ const PlaceOrder = () => {
             </button>
 
             <p className="instant-verification-note">
-              🔒 Telebirr and CBE payments are checked against the official receipt as soon as you submit.
+              🔒 The store checks your payment and confirms your order shortly.
             </p>
           </div>
         </div>

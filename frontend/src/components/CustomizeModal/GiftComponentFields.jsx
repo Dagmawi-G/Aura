@@ -59,14 +59,14 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
       )}
       */}
 
-      {/* Initial letter(s): mirror 1 (required), wine glasses 2 (optional) */}
+      {/* Initial letter(s): mirror 1, wine glasses 2 (both optional) */}
       {(type === "mirror" || type === "wineglass") && (
         <div className="cust-section-box">
           <div className="section-title-row">
             <label className="cust-section-title">
               🔤{" "}
               {type === "wineglass" && <>Your Two Initials <span className="optional-tag">(Optional)</span></>}
-              {type === "mirror" && "Initial Letter for the Mirror"}
+              {type === "mirror" && <>Initial Letter for the Mirror <span className="optional-tag">(Optional)</span></>}
             </label>
             <span className="char-count-badge">{initials.length}/{initialsLength}</span>
           </div>
@@ -88,7 +88,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
           </div>
           <p className="cust-field-hint">
             {type === "wineglass" && "One letter for each of you (A-Z), or leave empty."}
-            {type === "mirror" && "One letter (A-Z) to go on the mirror."}
+            {type === "mirror" && "One letter (A-Z) to go on the mirror, or leave empty."}
           </p>
         </div>
       )}
