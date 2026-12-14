@@ -62,6 +62,8 @@ const orderSchema = new mongoose.Schema({
   paymentAccount: { type: String, default: "" },
   paymentProof: { type: String, default: "" }, // screenshot from orders placed before transaction-ID checks
   paymentReference: { type: String, default: "" }, // transaction ID or receipt link the customer entered
+  paymentProofHash: { type: String, default: "" }, // fingerprint of the screenshot file, so the same file cannot pay twice
+  payerName: { type: String, default: "" },        // name on the account that paid, when someone else paid (optional)
   paymentVerification: {
     status: { type: String, enum: ["verified", "needs_manual", ""], default: "" },
     reasons: [{ _id: false, code: String, message: String }],

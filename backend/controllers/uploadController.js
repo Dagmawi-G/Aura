@@ -1,4 +1,5 @@
 import fs from "fs";
+import crypto from "crypto";
 import { uploadToCloudinary } from "../config/cloudinary.js";
 
 export const CUSTOMER_DESIGN_FOLDER = "aura/customer-designs";
@@ -57,6 +58,25 @@ export const uploadOptionImage = storeUpload("aura/items");
 // Screenshot of the customer's payment (used instead of a transaction ID)
 export const PAYMENT_PROOF_FOLDER = "aura/payment-proofs";
 export const uploadPaymentProof = storeUpload(PAYMENT_PROOF_FOLDER);
+
+// Fingerprint (SHA-256) of a stored payment screenshot, so the exact same file can be spotted on a second order.
+// Returns "" if the file cannot be read; the order then goes ahead and the store checks it by hand.
+export const hashPaymentProof = async (image) => {
+  try {
+    let bytes;
+    if (/^https:\/\//.test(image)) {
+      const res = await fetch(image, { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) return "";
+      bytes = Buffer.from(await res.arrayBuffer());
+    } else {
+      bytes = await fs.promises.readFile(`uploads/${image}`);
+    }
+    return crypto.createHash("sha256").update(bytes).digest("hex");
+  } catch (e) {
+    console.warn("Could not fingerprint a payment screenshot:", e.message);
+    return "";
+  }
+};
 
 // A customer photo reference is only accepted if this server stored it
 export const isOwnCustomerDesign = (image) => isOwnUpload(image, CUSTOMER_DESIGN_FOLDER);

@@ -5,7 +5,7 @@ import foodModel, { COLOR_TYPES, componentsOf } from "../models/foodModel.js";
 import settingModel from "../models/settingModel.js";
 import { notifyAdminsOfOrder, getVapidPublicKey, savePushSubscription } from "../services/pushService.js";
 import { verifyOrderPayment, verifierProviderFor } from "../config/paymentVerifier.js";
-import { isOwnCustomerDesign, isOwnPaymentProof } from "./uploadController.js";
+import { isOwnCustomerDesign, isOwnPaymentProof, hashPaymentProof } from "./uploadController.js";
 import { checkFulfillmentDate, isValidDateString } from "../utils/schedule.js";
 
 // Orders are only accepted while the database is reachable, so a paid order can never be lost in memory
@@ -122,8 +122,9 @@ const buildComponent = (product, comp, chosen) => {
 
   if (type === "mirror") {
     const initial = String(chosen.initials || "").trim().toUpperCase();
-    if (!/^[A-Z]$/.test(initial)) {
-      return { error: `Please enter one letter (A-Z) for ${name}.` };
+    // The letter is optional; when given it must be one letter A-Z
+    if (initial && !/^[A-Z]$/.test(initial)) {
+      return { error: `Please enter one letter (A-Z) for ${name}, or leave it empty.` };
     }
     component.initials = initial;
   }
@@ -328,14 +329,24 @@ const submitGuestOrder = async (req, res) => {
       return rejectOrder(req, res, "Additional phone number must have 9 digits after 0, 251, or +251");
     }
 
-    // Proof of payment: a transaction ID / receipt link (checked automatically) or a screenshot (checked by the store)
+    // Proof of payment: a screenshot plus the payer's name; the store checks it in its bank app. Who paid
+    // does not matter, only that the money reached the store's account.
     const paymentReference = String(req.body.paymentReference || "").trim();
     const paymentProof = typeof req.body.paymentProof === "string" ? req.body.paymentProof.trim() : "";
     if (paymentProof && !isOwnPaymentProof(paymentProof)) {
       return rejectOrder(req, res, "The payment screenshot could not be found. Please upload it again.");
     }
-    if (!paymentReference && !paymentProof) {
-      return rejectOrder(req, res, "Please enter the transaction ID of your payment or upload a screenshot of it.");
+    if (!paymentProof) {
+      return rejectOrder(req, res, "Please upload a screenshot of your payment.");
+    }
+    // The transaction number is optional now (when given, Telebirr and CBE ones are still checked automatically)
+    // if (!paymentReference) {
+    //   return rejectOrder(req, res, "Please enter the transaction number shown on your payment screenshot.");
+    // }
+    // The name on the account that paid, so the store can find the payment in its bank app
+    const payerName = String(req.body.payerName || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    if (!payerName) {
+      return rejectOrder(req, res, "Please enter the payer's name (the name on the account that paid).");
     }
     if (paymentReference.length > MAX_REFERENCE_LENGTH) {
       return rejectOrder(req, res, "That transaction ID or receipt link is too long. Please check it.");
@@ -400,6 +411,11 @@ const submitGuestOrder = async (req, res) => {
     if (reusedBy) {
       return rejectOrder(req, res, "That payment has already been used for another order.");
     }
+    // The exact same screenshot file sent for a second order
+    const paymentProofHash = await hashPaymentProof(paymentProof);
+    if (paymentProofHash && (await orderModel.exists({ paymentProofHash, status: { $ne: "Cancelled" } }))) {
+      return rejectOrder(req, res, "That payment screenshot has already been used for another order. Please send the screenshot of this payment.");
+    }
 
     const stickerNeeds = stickerNeedsFromItems(items);
     const reservation = await reserveStickerStock(stickerNeeds);
@@ -457,6 +473,8 @@ const submitGuestOrder = async (req, res) => {
         paymentAccount: paymentMethod.accountNumber,
         paymentReference: paymentReference,
         paymentProof: paymentProof,
+        paymentProofHash: paymentProofHash,
+        payerName: payerName,
         notes: req.body.notes || "",
         deliveryDate: deliveryDate,
         status: "Ordered"
@@ -474,7 +492,7 @@ const submitGuestOrder = async (req, res) => {
     let verification = {
       status: "needs_manual",
       reasons: paymentReference
-        ? [{ code: "provider_not_supported", message: `${paymentMethod.provider} payments are checked by the store manually` }]
+        ? [{ code: "provider_not_supported", message: `${paymentMethod.provider} payments can't be checked automatically` }]
         : [{ code: "screenshot_only", message: "the customer sent a payment screenshot; compare it with your account" }],
       receipt: null,
       checkId: null
