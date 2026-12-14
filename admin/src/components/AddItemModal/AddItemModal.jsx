@@ -500,7 +500,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
                       onChange={(e) => setPrepayment(e.target.value)}
                     />
                   </div>
-                  <span className="prepay-field-hint">What the customer pays upfront for one of this item. Leave empty to use the amount in Settings.</span>
+                  {/* <span className="prepay-field-hint">What the customer pays upfront for one of this item. Leave empty to use the amount in Settings.</span> */}
                 </div>
               </div>
 
