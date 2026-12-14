@@ -57,6 +57,10 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  // Prepayment (ቀብድ) for one of this item; empty = use the amount in Settings
+  const [prepayment, setPrepayment] = useState("");
+  // The store-wide prepayment from Settings, shown as the default
+  const [defaultPrepayment, setDefaultPrepayment] = useState(500);
   const [description, setDescription] = useState("");
   const [image, setImage] = useState(null);          // new file upload (null = keep existing)
   const [imagePreview, setImagePreview] = useState("");
@@ -113,6 +117,16 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
   const [newStickerFile, setNewStickerFile] = useState(null);
   const [newStickerPreview, setNewStickerPreview] = useState("");
 
+  const fetchDefaultPrepayment = async () => {
+    try {
+      const res = await axios.get(`${url}/api/setting`);
+      const value = res.data?.data?.prepaymentPerItem;
+      if (value !== undefined && value !== null) setDefaultPrepayment(Number(value) || 0);
+    } catch (e) {
+      // keep the fallback
+    }
+  };
+
   const fetchStickers = async () => {
     try {
       const res = await axios.get(`${url}/api/sticker/list`);
@@ -128,9 +142,11 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
   useEffect(() => {
     if (isOpen) {
       fetchStickers();
+      fetchDefaultPrepayment();
       if (isEditMode && editItem) {
         setName(editItem.name || "");
         setPrice(String(editItem.price || ""));
+        setPrepayment(editItem.prepayment != null ? String(editItem.prepayment) : "");
         setDescription(editItem.description || "");
         setSelectedStickers(editItem.stickers || []);
         setComponents(
@@ -151,6 +167,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
         // Reset for Add mode
         setName("");
         setPrice("");
+        setPrepayment("");
         setDescription("");
         setSelectedStickers([]);
         setComponents([{ type: "mug" }]);
@@ -331,6 +348,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
       const formData = new FormData();
       formData.append("name", name.trim());
       formData.append("price", price);
+      formData.append("prepayment", prepayment === "" ? "" : String(Math.max(0, Number(prepayment) || 0)));
       formData.append("description", description);
       formData.append("components", JSON.stringify(cleanComponents));
       formData.append("stickers", JSON.stringify(hasMug ? selectedStickers : []));
@@ -468,6 +486,21 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
                       required
                     />
                   </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Prepayment (ቀብድ) <span className="label-opt">(per item)</span></label>
+                  <div className="input-prefix-wrap">
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      className="form-input with-prefix"
+                      placeholder={`Default: ${defaultPrepayment} ETB`}
+                      value={prepayment}
+                      onChange={(e) => setPrepayment(e.target.value)}
+                    />
+                  </div>
+                  <span className="prepay-field-hint">What the customer pays upfront for one of this item. Leave empty to use the amount in Settings.</span>
                 </div>
               </div>
 

@@ -718,8 +718,8 @@ const Settings = ({ url }) => {
               <div className="tiers-header">
                 <span className="tiers-icon">💰</span>
                 <div>
-                  <h3 className="tiers-title">Prepayment (ቀብድ) per Item</h3>
-                  <p className="tiers-desc">Minimum deposit required per item before order is processed</p>
+                  <h3 className="tiers-title">Default Prepayment (ቀብድ) per Item</h3>
+                  <p className="tiers-desc">Used for items that have no prepayment of their own (set on each item in the Catalog)</p>
                 </div>
               </div>
               <div className="tier-item">

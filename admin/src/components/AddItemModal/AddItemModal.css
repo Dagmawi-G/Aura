@@ -725,3 +725,12 @@ textarea.form-input {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Hint under the per-item prepayment field */
+.prepay-field-hint {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
