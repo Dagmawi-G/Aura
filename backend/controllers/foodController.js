@@ -2,7 +2,7 @@ import foodModel, { COMPONENT_TYPES, sortComponents } from "../models/foodModel.
 import fs from "fs";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary.js";
 
-const OPTION_FIELDS = ["colorOptions", "candleOptions", "chocolateOptions", "wineOptions"];
+const OPTION_FIELDS = ["mugOptions", "colorOptions", "candleOptions", "chocolateOptions", "wineOptions"];
 
 // Options arrive as JSON from the admin form; keep only well-formed entries
 const parseOptions = (raw) => {
@@ -15,16 +15,20 @@ const parseOptions = (raw) => {
     }
   }
   if (!Array.isArray(list)) return [];
-  return list
+  const options = list
     .map((opt) => ({
       ...(opt?._id ? { _id: String(opt._id) } : {}),
       name: String(opt?.name || "").trim().slice(0, 60),
       image: typeof opt?.image === "string" ? opt.image : "",
       extraPrice: Math.max(0, Number(opt?.extraPrice) || 0),
       hex: /^#[0-9a-fA-F]{6}$/.test(opt?.hex || "") ? opt.hex.toLowerCase() : "",
-      active: opt?.active !== false && opt?.active !== "false"
+      active: opt?.active !== false && opt?.active !== "false",
+      isDefault: opt?.isDefault === true || opt?.isDefault === "true"
     }))
     .filter((opt) => opt.name);
+  // At most one default, and only one customers can actually choose
+  const defaultIndex = options.findIndex((opt) => opt.isDefault && opt.active);
+  return options.map((opt, i) => ({ ...opt, isDefault: i === defaultIndex }));
 };
 
 // Package contents from the admin form: known gift types, each once, with their option lists
@@ -47,6 +51,7 @@ const parseComponents = (raw) => {
     components.push({
       type,
       image: ["mug", "mirror", "wineglass"].includes(type) && typeof comp.image === "string" ? comp.image : "",
+      mugOptions: parseOptions(comp.mugOptions),
       colorOptions: parseOptions(comp.colorOptions),
       candleOptions: parseOptions(comp.candleOptions),
       chocolateOptions: parseOptions(comp.chocolateOptions),

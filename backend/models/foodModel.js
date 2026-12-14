@@ -5,19 +5,21 @@ export const COMPONENT_TYPES = ["mug", "mirror", "keychain", "scrunchy", "miniba
 // Gifts whose customer picks a colour
 export const COLOR_TYPES = ["keychain", "scrunchy", "minibag", "hairpin"];
 
-// A choice the admin sets up: a colour, a chocolate type or a wine
+// A choice the admin sets up: a mug look, a colour, a chocolate type or a wine
 const optionSchema = new mongoose.Schema({
   name: { type: String, required: true },
   image: { type: String, default: "" },
   extraPrice: { type: Number, default: 0 }, // added to the package price when chosen
   hex: { type: String, default: "" },       // colour swatch shown to customers (colours only)
-  active: { type: Boolean, default: true }
+  active: { type: Boolean, default: true },
+  isDefault: { type: Boolean, default: false } // already chosen when customers open the item (at most one per list)
 });
 
 // One gift inside a package, with the choices customers get for it
 const componentSchema = new mongoose.Schema({
   type: { type: String, enum: COMPONENT_TYPES, required: true },
   image: { type: String, default: "" }, // photo of this gift set by the admin (mug, mirror, wine glasses)
+  mugOptions: [optionSchema],       // mug looks (each with its own photo)
   colorOptions: [optionSchema],     // keychain, scrunchy, mini bag, hair pin
   candleOptions: [optionSchema],    // candle (each with its own photo)
   chocolateOptions: [optionSchema], // chocolate

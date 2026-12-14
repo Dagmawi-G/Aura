@@ -65,7 +65,7 @@ const rejectionMessage = (verification, method, minAmount) => {
 // };
 
 const MAX_CUSTOM_TEXT = 7;
-// Extra charge when the customer has a name written on the mug (must match frontend/src/utils/itemTypes.js)
+// Extra charge for a name written on a mug sold on its own; free when the mug is in a package (must match frontend/src/utils/itemTypes.js)
 const MUG_NAME_FEE = 100;
 
 const COMPONENT_LABELS = {
@@ -82,6 +82,7 @@ const COMPONENT_LABELS = {
 
 // Which option list each gift type picks from
 const optionKindFor = (type) => {
+  if (type === "mug") return { kind: "mug", field: "mugOptions", label: "mug look", required: true };
   if (COLOR_TYPES.includes(type)) return { kind: "color", field: "colorOptions", label: "colour", required: true };
   if (type === "candle") return { kind: "candle", field: "candleOptions", label: "candle", required: true };
   if (type === "chocolate") return { kind: "chocolate", field: "chocolateOptions", label: "chocolate type", required: true };
@@ -110,13 +111,13 @@ const buildComponent = (product, comp, chosen) => {
   }
 
   if (type === "mug") {
-    // The written name is optional and costs MUG_NAME_FEE extra
+    // The written name is optional. It costs MUG_NAME_FEE extra on a single mug, and is free in a package
     const text = String(chosen.customText || "").trim();
     if (text.length > MAX_CUSTOM_TEXT) {
       return { error: `The name on ${name} can be at most ${MAX_CUSTOM_TEXT} characters.` };
     }
     component.customText = text;
-    if (text) extraPrice += MUG_NAME_FEE;
+    if (text && componentsOf(product).length === 1) extraPrice += MUG_NAME_FEE;
   }
 
   if (type === "mirror") {
@@ -145,7 +146,9 @@ const buildComponent = (product, comp, chosen) => {
   if (optionKind) {
     const available = (comp[optionKind.field] || []).filter((opt) => opt.active !== false);
     const wantedId = String(chosen.selectedOption?.id || chosen.selectedOption?._id || "");
-    const option = wantedId ? available.find((opt) => String(opt._id) === wantedId) : null;
+    let option = wantedId ? available.find((opt) => String(opt._id) === wantedId) : null;
+    // A mug with only one look has nothing to choose (carts saved before looks existed don't send one)
+    if (type === "mug" && !wantedId && available.length === 1) option = available[0];
     if (wantedId && !option) {
       return { error: `The ${optionKind.label} you chose for ${name} is no longer available. Please choose again.` };
     }
