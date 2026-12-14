@@ -88,6 +88,7 @@ const addFood = async (req, res) => {
       name: req.body.name,
       description: req.body.description || "",
       price: Number(req.body.price),
+      prepayment: parsePrepayment(req.body.prepayment),
       category: req.body.category || "General",
       image: uploadedImage || req.file.filename,
       components: parseComponents(req.body.components) || [],
@@ -100,6 +101,13 @@ const addFood = async (req, res) => {
     console.error("Error adding food item:", error);
     res.status(500).json({ success: false, message: "Error adding item: " + error.message });
   }
+};
+
+// Prepayment for one item: empty means "use the amount in Settings"
+const parsePrepayment = (value) => {
+  if (value === undefined || value === null || String(value).trim() === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 };
 
 // Update Food / Product Item
@@ -131,6 +139,7 @@ const updateFood = async (req, res) => {
     food.name        = name        || food.name;
     food.description = description !== undefined ? description : food.description;
     food.price       = price       ? Number(price) : food.price;
+    if (req.body.prepayment !== undefined) food.prepayment = parsePrepayment(req.body.prepayment);
     food.category    = category    || food.category;
     food.stickers    = stickers;
 

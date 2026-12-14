@@ -30,6 +30,8 @@ const foodSchema = new mongoose.Schema({
   name: { type: String, required: true },
   description: { type: String, default: "" },
   price: { type: Number, required: true },
+  // Prepayment (ቀብድ) for one of this item. null = use the store-wide amount from Settings
+  prepayment: { type: Number, default: null },
   image: { type: String, required: true }, // package photo shown on the collection page
   category: { type: String, default: "General" },
   // What the package contains. Items saved before packages existed have none and are a single mug.

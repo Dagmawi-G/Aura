@@ -251,6 +251,8 @@ const buildPricedItems = async (rawItems) => {
       name: product.name,
       price: product.price + custom.extraPrice,
       basePrice: product.price,
+      // Prepayment for one of this item (null = the store-wide amount)
+      prepayment: product.prepayment ?? null,
       quantity,
       image: product.image,
       components: custom.components,
@@ -391,7 +393,13 @@ const submitGuestOrder = async (req, res) => {
     const deliveryFee = deliveryType === "Pickup" ? 0 : deliveryLocation.price;
     const urgentFee = isUrgent ? Number(settings.urgentFee) || 0 : 0;
     const totalAmount = subtotal + deliveryFee + urgentFee;
-    const prepaymentAmount = Math.min(totalAmount, (Number(settings.prepaymentPerItem) || 0) * totalQuantity);
+    // const prepaymentAmount = Math.min(totalAmount, (Number(settings.prepaymentPerItem) || 0) * totalQuantity);
+    // Each item has its own prepayment; items without one use the store-wide amount from Settings
+    const defaultPrepayment = Number(settings.prepaymentPerItem) || 0;
+    const prepaymentAmount = Math.min(
+      totalAmount,
+      items.reduce((sum, itm) => sum + (itm.prepayment ?? defaultPrepayment) * itm.quantity, 0)
+    );
 
     // The account the customer paid into must be one of the store's own active accounts
     const activeMethods = (settings.paymentMethods || []).filter((pm) => pm.active !== false);
