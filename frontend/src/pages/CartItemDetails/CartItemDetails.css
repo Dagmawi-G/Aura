@@ -737,3 +737,22 @@
 .optional-tag {
   color: #b91c1c;
 }
+
+/* Written name: light, thin example text so it doesn't look already typed */
+.editor-text-input::placeholder {
+  font-weight: 400;
+  color: var(--text-muted);
+  opacity: 0.45;
+  letter-spacing: normal;
+}
+
+/* "You can select up to 3 Mix stickers" above the sticker tabs */
+.sticker-limit-note {
+  margin: 0.15rem 0 0.6rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  background: var(--accent-soft, rgba(120, 53, 15, 0.12));
+  color: var(--primary, #3d2314);
+  font-size: 0.8rem;
+  font-weight: 500;
+}

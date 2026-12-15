@@ -61,7 +61,10 @@
 
 .product-media-wrap {
   position: relative;
-  height: 220px;
+  /* height: 220px; */
+  /* height: 240px; */
+  height: auto;
+  aspect-ratio: 2 / 3; /* product photos are 1024x1536 (2:3), so the whole photo shows */
   background: var(--surface-subtle);
   overflow: hidden;
   cursor: pointer;
@@ -233,9 +236,15 @@
     height: 100%;
   }
 
+  /* Same photo height as the admin catalog cards */
   .product-media-wrap {
-    height: 220px;
-    min-height: 220px;
+    /* height: 220px;
+    min-height: 220px; */
+    /* height: 240px;
+    min-height: 240px; */
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 2 / 3; /* product photos are 1024x1536 (2:3), so the whole photo shows */
   }
 
   .client-product-img {
@@ -282,7 +291,8 @@
   }
 
   .product-media-wrap {
-    height: 260px;
+    /* height: 260px; */
+    height: auto;
   }
 
   .product-info-wrap {
@@ -353,7 +363,9 @@
   }
 
   .product-media-wrap {
-    height: 150px;
+    /* height: 150px; */
+    /* height: 190px; */
+    height: auto;
   }
 
   .product-info-wrap {
@@ -429,4 +441,38 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
   }
+}
+
+/* Sold out: a tag on the photo, a faded photo and a disabled button */
+.sold-out-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.client-product-card.is-sold-out .client-product-img {
+  opacity: 0.55;
+  filter: grayscale(0.5);
+}
+.client-product-card.is-sold-out .product-media-wrap,
+.client-product-card.is-sold-out .client-product-title {
+  cursor: default;
+}
+.client-product-card.is-sold-out .customize-overlay {
+  display: none;
+}
+.client-product-card.is-sold-out .btn-customize-trigger,
+.client-product-card.is-sold-out .btn-customize-trigger:disabled {
+  background: #d6cfc9;
+  color: #5e4c40;
+  cursor: not-allowed;
+  box-shadow: none;
 }

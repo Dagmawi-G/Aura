@@ -9,9 +9,14 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
   const contents = componentsOf(product);
   const imageSrc = getImageUrl ? getImageUrl(product.image, url) : (product.image?.startsWith("http") ? product.image : `${url}/images/${product.image}`);
 
+  // A sold-out item is shown with a tag but cannot be opened or ordered
+  const soldOut = product.soldOut === true;
+  const open = soldOut ? undefined : onCustomize;
+
   return (
-    <div className="client-product-card aura-glass">
-      <div className="product-media-wrap" onClick={onCustomize}>
+    <div className={`client-product-card aura-glass ${soldOut ? "is-sold-out" : ""}`}>
+      <div className="product-media-wrap" onClick={open}>
+        {soldOut && <span className="sold-out-tag">Sold Out</span>}
         <img
           src={imageSrc}
           alt={product.name}
@@ -27,7 +32,7 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
 
       <div className="product-info-wrap">
         <div className="title-price-row">
-          <h3 className="client-product-title" onClick={onCustomize}>{product.name}</h3>
+          <h3 className="client-product-title" onClick={open}>{product.name}</h3>
           <span className="client-product-price">
             {product.price} <span className="curr">{currency}</span>
           </span>
@@ -66,10 +71,17 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
         <button
           type="button"
           className="btn-customize-trigger"
-          onClick={onCustomize}
+          onClick={open}
+          disabled={soldOut}
         >
-          <span>Customize & Order</span>
-          <span className="btn-arrow">→</span>
+          {soldOut ? (
+            <span>Sold Out</span>
+          ) : (
+            <>
+              <span>Customize & Order</span>
+              <span className="btn-arrow">→</span>
+            </>
+          )}
         </button>
       </div>
     </div>

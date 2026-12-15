@@ -5,6 +5,13 @@ import { toast } from "react-toastify";
 import "./CartItemDetails.css";
 import { componentsOf, describeComponents, componentPhotos, chosenMugImage, cartItemUnitPrice, MUG_NAME_FEE } from "../../utils/itemTypes";
 
+// A sticker is told apart by its own id, not its name: a Mix and a Fixed sticker can share a name
+const stickerKey = (s) => String(s?._id || s?.id || s?.name || "");
+const sameSticker = (a, b) => stickerKey(a) === stickerKey(b);
+
+// Most Mix stickers on one mug (a Fixed sticker goes on its own)
+const MAX_MIX_STICKERS = 3;
+
 const CartItemDetails = () => {
   const { cartItemId } = useParams();
   const navigate = useNavigate();
@@ -92,12 +99,12 @@ const CartItemDetails = () => {
       return;
     }
 
-    const isFixed =
-      (sticker.stickerType || "Mix") === "Fixed" ||
-      fixedStickers.some((f) => f.name === sticker.name) ||
-      stickerTab === "Fixed";
+    // Matched by id: a Mix and a Fixed sticker can share a name
+    const isFixed = sticker.stickerType
+      ? sticker.stickerType === "Fixed"
+      : fixedStickers.some((f) => sameSticker(f, sticker)) || stickerTab === "Fixed";
 
-    const isAlreadySelected = selectedStickers.some((s) => s.name === sticker.name);
+    const isAlreadySelected = selectedStickers.some((s) => sameSticker(s, sticker));
 
     if (isFixed) {
       if (isAlreadySelected) {
@@ -105,17 +112,22 @@ const CartItemDetails = () => {
       } else {
         // Fixed stickers allow only a single selection and clear any mixed stickers
         setSelectedStickers([
-          { name: sticker.name, image: sticker.image, id: sticker._id, stickerType: "Fixed" },
+          { name: sticker.name, image: sticker.image, id: stickerKey(sticker), stickerType: "Fixed" },
         ]);
       }
     } else {
       // Mixed stickers: multiple stickers allowed, but automatically deselect any Fixed sticker
       if (isAlreadySelected) {
-        setSelectedStickers((prev) => prev.filter((s) => s.name !== sticker.name));
+        setSelectedStickers((prev) => prev.filter((s) => !sameSticker(s, sticker)));
       } else {
+        // Up to 3 Mix stickers
+        if (selectedStickers.filter((s) => s.stickerType !== "Fixed").length >= MAX_MIX_STICKERS) {
+          toast.warning(`You can choose up to ${MAX_MIX_STICKERS} Mix stickers. Remove one to pick another.`);
+          return;
+        }
         setSelectedStickers((prev) => [
           ...prev.filter((s) => s.stickerType !== "Fixed"),
-          { name: sticker.name, image: sticker.image, id: sticker._id, stickerType: "Mix" },
+          { name: sticker.name, image: sticker.image, id: stickerKey(sticker), stickerType: "Mix" },
         ]);
       }
     }
@@ -313,10 +325,23 @@ const CartItemDetails = () => {
                 ✨ Customize Stickers
               </h3>
               <span className="selected-count-badge">
-                {selectedStickers.length} Selected
+                {/* {selectedStickers.length} Selected */}
+                {/* {selectedStickers.length}/{selectedStickers.some((s) => s.stickerType === "Fixed") ? 1 : MAX_MIX_STICKERS} */}
+{stickerTab === "Fixed"
+  ? `${selectedStickers.filter((s) => s.stickerType === "Fixed").length}/1`
+  : `${selectedStickers.filter((s) => s.stickerType !== "Fixed").length}/${MAX_MIX_STICKERS}`}
               </span>
             </div>
 
+            {/* How many stickers can be chosen */}
+            {/* How many stickers can be chosen on the tab being shown */}
+            <p className="sticker-limit-note">
+              {stickerTab === "Fixed" ? (
+                <>📌 Only <strong>1 Fixed sticker</strong> can be selected.</>
+              ) : (
+                <>🎨 You can select up to <strong>{MAX_MIX_STICKERS} Mix stickers</strong>.</>
+              )}
+            </p>
             {/* Sticker Tabs */}
             <div className="details-sticker-tabs">
               <button
@@ -344,7 +369,7 @@ const CartItemDetails = () => {
                   </p>
                 ) : (
                   (stickerTab === "Mix" ? mixStickers : fixedStickers).map((st) => {
-                    const isSelected = selectedStickers.some((s) => s.name === st.name);
+                    const isSelected = selectedStickers.some((s) => sameSticker(s, st));
                     const isOut = typeof st.stockQuantity === "number" && st.stockQuantity <= 0;
                     return (
                       <div
@@ -394,7 +419,8 @@ const CartItemDetails = () => {
               <div className="details-tab-note-box mix-note">
                 <span className="note-icon">💡</span>
                 <span className="note-text">
-                  <strong>Note:</strong> Multiple stickers allowed
+                  {/* <strong>Note:</strong> Multiple stickers allowed */}
+                  <strong>Note:</strong> Up to {MAX_MIX_STICKERS} stickers allowed
                 </span>
               </div>
             ) : (

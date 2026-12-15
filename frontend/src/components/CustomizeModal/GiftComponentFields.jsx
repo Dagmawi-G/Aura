@@ -15,7 +15,10 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
   const type = comp.type;
   const { kind: optionKind, options } = getComponentOptions(comp);
   // Candles and mugs are picked from small photos, colours from colour dots
-  const pickByPhoto = optionKind === "candle" || optionKind === "mug";
+  // const pickByPhoto = optionKind === "candle" || optionKind === "mug";
+  const pickByPhoto = optionKind === "candle" || optionKind === "mug" || optionKind === "mirror";
+  // Mugs and mirrors: one look has nothing to choose, so only its photo shows
+  const isLook = optionKind === "mug" || optionKind === "mirror";
   const initials = value.initials || "";
   const initialsLength = type === "wineglass" ? 2 : 1;
 
@@ -34,7 +37,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
     <>
       {/* Photo of the mug / mirror / wine glasses, uploaded by the admin
           (in a package it is the small photo on the gift's title row instead) */}
-      {!hidePhoto && ["mug", "mirror", "wineglass"].includes(type) && comp.image && !(type === "mug" && options.length > 0) && (
+      {!hidePhoto && ["mug", "mirror", "wineglass"].includes(type) && comp.image && !((type === "mug" || type === "mirror") && options.length > 0) && (
         <div className="cust-section-box gift-photo-preview">
           <img src={getImageUrl(comp.image, url)} alt={componentInfo(type).label} />
         </div>
@@ -116,6 +119,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
             <label className="cust-section-title">
               {optionKind === "color" && <>🎨 Choose a Colour</>}
               {optionKind === "mug" && (options.length > 1 ? <>☕ Choose Your Mug</> : <>☕ Your Mug</>)}
+              {optionKind === "mirror" && (options.length > 1 ? <>🪞 Choose Your Mirror</> : <>🪞 Your Mirror</>)}
               {optionKind === "candle" && <>🕯️ Choose Your Candle</>}
               {optionKind === "chocolate" && <>🍫 Choose Your Chocolate</>}
               {optionKind === "wine" && <>🍷 Add a Bottle of Wine (Optional)</>}
@@ -137,7 +141,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                   </div>
                 )}
                 {/* A single mug has nothing to choose, so only its photo shows */}
-                {!(optionKind === "mug" && options.length === 1) && (
+                {!(isLook && options.length === 1) && (
                 <div className="color-swatch-row">
                   {options.map((opt) => {
                     const isSelected = String(opt._id) === value.selectedOptionId;
@@ -147,7 +151,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                         type="button"
                         title={opt.name}
                         aria-label={opt.name}
-                        className={`color-swatch ${pickByPhoto ? "photo-swatch" : ""} ${optionKind === "mug" ? "mug-swatch" : ""} ${isSelected ? "selected" : ""}`}
+                        className={`color-swatch ${pickByPhoto ? "photo-swatch" : ""} ${isLook ? "mug-swatch" : ""} ${isSelected ? "selected" : ""}`}
                         style={
                           pickByPhoto
                             ? opt.image
@@ -157,7 +161,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                         }
                         onClick={() => onChange({ selectedOptionId: String(opt._id) })}
                       >
-                        {pickByPhoto && !opt.image && (optionKind === "mug" ? "☕" : "🕯️")}
+                        {pickByPhoto && !opt.image && (optionKind === "mug" ? "☕" : optionKind === "mirror" ? "🪞" : "🕯️")}
                       </button>
                     );
                   })}

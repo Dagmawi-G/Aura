@@ -58,6 +58,7 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
                   </strong>
 
                   {opt?.kind === "mug" && <span>☕ {opt.name}</span>}
+                  {opt?.kind === "mirror" && <span>🪞 {opt.name}</span>}
                   {comp.type === "mug" && (
                     <>
                       <span>✍️ Name: {comp.customText ? `"${comp.customText}"` : "None"}</span>

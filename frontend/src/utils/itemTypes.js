@@ -32,6 +32,7 @@ export const componentsLabel = (item) =>
 export const getComponentOptions = (comp) => {
   const pick = (list) => (list || []).filter((opt) => opt.active !== false);
   if (comp.type === "mug") return { kind: "mug", options: pick(comp.mugOptions) };
+  if (comp.type === "mirror") return { kind: "mirror", options: pick(comp.mirrorOptions) };
   if (COLOR_TYPES.includes(comp.type)) return { kind: "color", options: pick(comp.colorOptions) };
   if (comp.type === "candle") return { kind: "candle", options: pick(comp.candleOptions) };
   if (comp.type === "chocolate") return { kind: "chocolate", options: pick(comp.chocolateOptions) };
@@ -66,6 +67,7 @@ export const swatchColor = (opt) => {
 
 export const OPTION_LABELS = {
   mug: "☕ Mug",
+  mirror: "🪞 Mirror",
   color: "🎨 Colour",
   candle: "🕯️ Candle",
   chocolate: "🍫 Chocolate",

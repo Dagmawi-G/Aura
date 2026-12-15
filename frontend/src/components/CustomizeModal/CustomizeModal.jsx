@@ -36,6 +36,13 @@ const makeColorIcon = (color) => L.divIcon({
 // Design 1 was chosen; 2 and 3 are kept here unused.
 const DEFAULT_CUSTOMIZE_LAYOUT = 1;
 
+// A sticker is told apart by its own id, not its name: a Mix and a Fixed sticker can share a name
+const stickerKey = (s) => String(s?._id || s?.id || s?.name || "");
+const sameSticker = (a, b) => stickerKey(a) === stickerKey(b);
+
+// Most Mix stickers on one mug (a Fixed sticker goes on its own)
+const MAX_MIX_STICKERS = 3;
+
 const CustomizeModal = ({ product, isOpen, onClose }) => {
   const navigate = useNavigate();
   const {
@@ -108,7 +115,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     setChoices((prev) => {
       let next = prev;
       for (const comp of components) {
-        if (!COLOR_TYPES.includes(comp.type) && !["mug", "chocolate", "candle"].includes(comp.type)) continue;
+        if (!COLOR_TYPES.includes(comp.type) && !["mug", "mirror", "chocolate", "candle"].includes(comp.type)) continue;
         const { options } = getComponentOptions(comp);
         const current = prev[comp.type]?.selectedOptionId;
         if (options.length === 0 || options.some((o) => String(o._id) === current)) continue;
@@ -514,8 +521,12 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
       return;
     }
 
-    const isFixed = (sticker.stickerType || "Mix") === "Fixed" || fixedStickers.some((f) => f.name === sticker.name) || stickerTab === "Fixed";
-    const isAlreadySelected = selectedStickers.some((s) => s.name === sticker.name);
+    // const isFixed = (sticker.stickerType || "Mix") === "Fixed" || fixedStickers.some((f) => f.name === sticker.name) || stickerTab === "Fixed";
+    // const isAlreadySelected = selectedStickers.some((s) => s.name === sticker.name);
+    const isFixed = sticker.stickerType
+      ? sticker.stickerType === "Fixed"
+      : fixedStickers.some((f) => sameSticker(f, sticker)) || stickerTab === "Fixed";
+    const isAlreadySelected = selectedStickers.some((s) => sameSticker(s, sticker));
 
     if (isFixed) {
       if (isAlreadySelected) {
@@ -523,21 +534,26 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
       } else {
         // Fixed stickers do not allow multiple selections and automatically deselect any previously selected Mixed stickers
         setSelectedStickers([
-          { name: sticker.name, image: sticker.image, id: sticker._id, stickerType: "Fixed" }
+          { name: sticker.name, image: sticker.image, id: stickerKey(sticker), stickerType: "Fixed" }
         ]);
       }
     } else {
       // Mixed sticker
       if (isAlreadySelected) {
-        setSelectedStickers(selectedStickers.filter((s) => s.name !== sticker.name));
+        setSelectedStickers(selectedStickers.filter((s) => !sameSticker(s, sticker)));
       } else {
+        // Up to 3 Mix stickers
+        if (selectedStickers.filter((s) => s.stickerType !== "Fixed").length >= MAX_MIX_STICKERS) {
+          toast.warning(`You can choose up to ${MAX_MIX_STICKERS} Mix stickers. Remove one to pick another.`);
+          return;
+        }
         // Selecting a Mixed sticker automatically deselects any previously selected Fixed stickers, allowing multiple Mixed stickers
         const currentMixOnly = selectedStickers.filter(
-          (s) => (s.stickerType || "Mix") !== "Fixed" && !fixedStickers.some((f) => f.name === s.name)
+          (s) => (s.stickerType || "Mix") !== "Fixed" && !fixedStickers.some((f) => sameSticker(f, s))
         );
         setSelectedStickers([
           ...currentMixOnly,
-          { name: sticker.name, image: sticker.image, id: sticker._id, stickerType: "Mix" }
+          { name: sticker.name, image: sticker.image, id: stickerKey(sticker), stickerType: "Mix" }
         ]);
       }
     }
@@ -584,6 +600,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     if (comp.type === "wineglass" && c.initials && !/^[A-Z]{2}$/.test(c.initials)) return "Please enter both initials (A-Z) for the wine glasses, or leave them empty.";
     // if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";
     if (comp.type === "mug" && hasOptions && !chosenOption(comp)) return "Please choose a mug ☕";
+    if (comp.type === "mirror" && hasOptions && !chosenOption(comp)) return "Please choose a mirror 🪞";
     if (COLOR_TYPES.includes(comp.type) && hasOptions && !chosenOption(comp)) return `Please choose a colour for the ${label} 🎨`;
     if (comp.type === "candle" && hasOptions && !chosenOption(comp)) return "Please choose a candle 🕯️";
     if (comp.type === "chocolate" && hasOptions && !chosenOption(comp)) return "Please choose a chocolate type 🍫";
@@ -752,6 +769,38 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   // Stickers and written name for the mug
   const renderMugSections = () => (
     <>
+            {/* The written name comes first, then the stickers */}
+            {/* Written Name (Max 7 characters, English words & numbers only) */}
+            <div className="cust-section-box">
+              <div className="section-title-row">
+                <label className="cust-section-title">
+                  ✍️ Written Name <span className="optional-tag">{components.length > 1 ? "(Optional)" : `(Optional, +${MUG_NAME_FEE} ${settings.currency})`}</span>
+                </label>
+                <span 
+                  className="char-count-badge" 
+                  style={{
+                    fontSize: "0.82rem",
+                    fontWeight: "600",
+                    color: customText.length >= 7 ? "#dc2626" : "#64748b"
+                  }}
+                >
+                  {/* {customText.length}/7 characters */}
+                  {customText.length}/7
+                </span>
+              </div>
+
+              <div className="custom-text-input-wrap">
+                <input
+                  type="text"
+                  maxLength={7}
+                  className="form-input custom-print-input"
+                  placeholder="e.g. AURA / NO. 7"
+                  value={customText}
+                  onChange={handleWrittenNameChange}
+                />
+              </div>
+            </div>
+
             {/* Sticker Selection (Classified into Mix and Fixed) */}
             <div className="cust-section-box">
               <div className="section-title-row">
@@ -759,10 +808,23 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                   ✨ Select Stickers
                 </label>
                 <span className="selection-count-badge">
-                  {selectedStickers.length} Selected
+                  {/* {selectedStickers.length} Selected */}
+                  {/* {selectedStickers.length}/{selectedStickers.some((s) => s.stickerType === "Fixed") ? 1 : MAX_MIX_STICKERS} */}
+{stickerTab === "Fixed"
+  ? `${selectedStickers.filter((s) => s.stickerType === "Fixed").length}/1`
+  : `${selectedStickers.filter((s) => s.stickerType !== "Fixed").length}/${MAX_MIX_STICKERS}`}
                 </span>
               </div>
 
+              {/* How many stickers can be chosen */}
+              {/* How many stickers can be chosen on the tab being shown */}
+              <p className="sticker-limit-note">
+                {stickerTab === "Fixed" ? (
+                  <>📌 Only <strong>1 Fixed sticker</strong> can be selected.</>
+                ) : (
+                  <>🎨 You can select up to <strong>{MAX_MIX_STICKERS} Mix stickers</strong>.</>
+                )}
+              </p>
               {/* Classification Tabs: Mix vs Fixed */}
               <div className="sticker-class-tabs">
                 <button
@@ -790,7 +852,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                     </p>
                   ) : (
                     (stickerTab === "Mix" ? mixStickers : fixedStickers).map((st) => {
-                      const isSelected = selectedStickers.some((s) => s.name === st.name);
+                      const isSelected = selectedStickers.some((s) => sameSticker(s, st));
                       const isOut = typeof st.stockQuantity === "number" && st.stockQuantity <= 0;
                       return (
                         <div
@@ -835,7 +897,8 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                 <div className="mix-theme-note-card">
                   <span className="mix-note-icon">💡</span>
                   <div className="mix-note-text">
-                    <strong>Note:</strong> Multiple stickers allowed
+                    {/* <strong>Note:</strong> Multiple stickers allowed */}
+                    <strong>Note:</strong> Up to {MAX_MIX_STICKERS} stickers allowed
                   </div>
                 </div>
               )}
@@ -890,37 +953,6 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                     No stickers selected yet. Tap any sticker above to select.
                   </p>
                 )}
-              </div>
-            </div>
-
-            {/* Written Name (Max 7 characters, English words & numbers only) */}
-            <div className="cust-section-box">
-              <div className="section-title-row">
-                <label className="cust-section-title">
-                  ✍️ Written Name <span className="optional-tag">{components.length > 1 ? "(Optional)" : `(Optional, +${MUG_NAME_FEE} ${settings.currency})`}</span>
-                </label>
-                <span 
-                  className="char-count-badge" 
-                  style={{
-                    fontSize: "0.82rem",
-                    fontWeight: "600",
-                    color: customText.length >= 7 ? "#dc2626" : "#64748b"
-                  }}
-                >
-                  {/* {customText.length}/7 characters */}
-                  {customText.length}/7
-                </span>
-              </div>
-
-              <div className="custom-text-input-wrap">
-                <input
-                  type="text"
-                  maxLength={7}
-                  className="form-input custom-print-input"
-                  placeholder="e.g. AURA / NO. 7"
-                  value={customText}
-                  onChange={handleWrittenNameChange}
-                />
               </div>
             </div>
     </>
