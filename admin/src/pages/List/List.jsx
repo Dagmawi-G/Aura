@@ -94,6 +94,19 @@ const List = ({ url }) => {
     toast.success(`"${item.name}" is now #1 / Trending first!`);
   };
 
+  // Hide an item from customers, or mark it sold out (and undo either)
+  const setItemStatus = async (item, change) => {
+    try {
+      const res = await axios.post(`${url}/api/food/status`, { id: item._id, ...change });
+      if (!res.data.success) throw new Error(res.data.message);
+      setList((prev) => prev.map((it) => (it._id === item._id ? { ...it, ...change } : it)));
+      if (change.hidden !== undefined) toast.success(change.hidden ? `"${item.name}" is hidden from customers` : `"${item.name}" is visible again`);
+      if (change.soldOut !== undefined) toast.success(change.soldOut ? `"${item.name}" is marked Sold Out` : `"${item.name}" is back in stock`);
+    } catch (e) {
+      toast.error("Could not change the item. Please try again.");
+    }
+  };
+
   const removeFood = async (foodId) => {
     if (pendingDeleteId !== foodId) {
       // First click — arm the confirm
@@ -326,8 +339,15 @@ const List = ({ url }) => {
               const isLast = actualIndex === list.length - 1;
 
               return (
-                <div key={item._id} className="product-card aura-card">
+                <div key={item._id} className={`product-card aura-card ${item.hidden ? "is-hidden-item" : ""}`}>
                   <div className="product-card-media">
+                    {/* What customers see: hidden, or a Sold Out tag */}
+                    {(item.hidden || item.soldOut) && (
+                      <div className="product-status-tags">
+                        {item.hidden && <span className="product-status-tag hidden-tag">🙈 Hidden</span>}
+                        {item.soldOut && <span className="product-status-tag soldout-tag">Sold Out</span>}
+                      </div>
+                    )}
                     <span className="product-rank-badge" title={`Catalog Position #${actualIndex + 1}`}>
                       #{actualIndex + 1} {isFirst ? "🔥 Trending #1" : ""}
                     </span>
@@ -402,6 +422,26 @@ const List = ({ url }) => {
                           </button>
                         )}
                       </div>
+                    </div>
+
+                    {/* Hide from customers / Sold Out */}
+                    <div className="product-status-actions">
+                      <button
+                        type="button"
+                        className={`btn-status-toggle ${item.hidden ? "on" : ""}`}
+                        onClick={() => setItemStatus(item, { hidden: !item.hidden })}
+                        title={item.hidden ? "Show this item to customers again" : "Hide this item from customers"}
+                      >
+                        {item.hidden ? "👁 Show" : "🙈 Hide"}
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn-status-toggle soldout ${item.soldOut ? "on" : ""}`}
+                        onClick={() => setItemStatus(item, { soldOut: !item.soldOut })}
+                        title={item.soldOut ? "Customers can order it again" : "Show a Sold Out tag; customers cannot order it"}
+                      >
+                        {item.soldOut ? "✅ Back in Stock" : "🚫 Sold Out"}
+                      </button>
                     </div>
 
                     <div className="product-card-actions">

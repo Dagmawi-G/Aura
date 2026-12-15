@@ -308,7 +308,10 @@
 
 .product-card-media {
   position: relative;
-  height: 190px;
+  /* height: 190px; */
+  /* height: 240px; */
+  height: auto;
+  aspect-ratio: 2 / 3; /* product photos are 1024x1536 (2:3), so the whole photo shows */
   background: var(--surface-subtle);
   overflow: hidden;
 }
@@ -675,7 +678,9 @@
     font-size: 1rem;
   }
   .product-card-media {
-    height: 180px;
+    /* height: 180px; */
+    /* height: 225px; */
+    height: auto;
   }
   .product-reorder-bar {
     flex-direction: column;
@@ -715,7 +720,9 @@
     max-width: calc((100% - 1.15rem) / 2);
   }
   .product-card-media {
-    height: 150px;
+    /* height: 150px; */
+    /* height: 190px; */
+    height: auto;
   }
   .product-card-body {
     padding: 0.7rem;
@@ -810,4 +817,60 @@
   .btn-add-item {
     padding: 0.6rem 1.1rem;
   }
+}
+
+/* Hidden / Sold Out: tags on the photo and the two toggle buttons */
+.product-card.is-hidden-item .product-card-media img {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+.product-status-tags {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.product-status-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.product-status-tag.hidden-tag {
+  background: #3d2314;
+  color: #fff;
+}
+.product-status-tag.soldout-tag {
+  background: #b91c1c;
+  color: #fff;
+  text-transform: uppercase;
+}
+.product-status-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 0.6rem;
+}
+.btn-status-toggle {
+  padding: 0.45rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-status-toggle.on {
+  background: #3d2314;
+  color: #fff;
+  border-color: transparent;
+}
+.btn-status-toggle.soldout.on {
+  background: #15803d;
 }

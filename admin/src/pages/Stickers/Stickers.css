@@ -453,3 +453,74 @@
     max-height: 90dvh;
   }
 }
+
+/* Arrange stickers (◀ #3 ▶ ⇤ 1st) */
+.sticker-order-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.sticker-order-btn {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface, #f3e9df);
+  color: var(--primary, #3d2314);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sticker-order-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.sticker-order-btn.first {
+  background: var(--primary, #3d2314);
+  color: #fff;
+  border-color: transparent;
+}
+.sticker-order-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  min-width: 22px;
+  text-align: center;
+}
+
+/* Drag and drop arranging */
+.sticker-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px dashed var(--border);
+  background: var(--surface, #f3e9df);
+  color: var(--primary, #3d2314);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: grab;
+  touch-action: none; /* lets a finger drag instead of scrolling the page */
+  user-select: none;
+}
+.sticker-drag-handle .drag-dots {
+  font-size: 1rem;
+  line-height: 1;
+}
+.stickers-gallery-grid.is-dragging,
+.stickers-gallery-grid.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.gallery-sticker-item.is-dragged {
+  opacity: 0.55;
+  outline: 2px dashed var(--primary, #3d2314);
+  outline-offset: 2px;
+  transform: scale(0.97);
+}

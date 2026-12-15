@@ -30,16 +30,22 @@ const mugLooksOf = (comp) => {
   return looks.length === 0 && comp.image ? cleanOptions([{ name: "Mug 1", image: comp.image }]) : looks;
 };
 
-// Mugs are told apart by their photo, so the name is optional: unnamed ones become "Mug 1", "Mug 2"…
-const nameMugLooks = (list) => {
+// Mirror looks saved for an item. A package mirror from before looks existed starts with its one photo.
+const mirrorLooksOf = (comp) => {
+  const looks = cleanOptions(comp.mirrorOptions);
+  return looks.length === 0 && comp.image ? cleanOptions([{ name: "Mirror 1", image: comp.image }]) : looks;
+};
+
+// Mugs (and mirrors) are told apart by their photo, so the name is optional: unnamed ones become "Mug 1", "Mug 2"…
+const nameMugLooks = (list, prefix = "Mug") => {
   const looks = cleanOptions(list).filter((opt) => opt.image || opt.name.trim());
   const used = new Set(looks.map((opt) => opt.name.trim()).filter(Boolean));
   return looks.map((opt) => {
     if (opt.name.trim()) return opt;
     let n = 1;
-    while (used.has(`Mug ${n}`)) n++;
-    used.add(`Mug ${n}`);
-    return { ...opt, name: `Mug ${n}` };
+    while (used.has(`${prefix} ${n}`)) n++;
+    used.add(`${prefix} ${n}`);
+    return { ...opt, name: `${prefix} ${n}` };
   });
 };
 
@@ -85,7 +91,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
   // Single item: choose which item it is
   const chooseSingleType = (type) => {
     if (hasComponent(type)) return;
-    setComponents([{ type, mugOptions: [], colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }]);
+    setComponents([{ type, mugOptions: [], mirrorOptions: [], colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }]);
   };
 
   const toggleComponent = (type) => {
@@ -95,7 +101,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     } else {
       // Keep the package contents in the standard order
       const order = COMPONENT_TYPES.map((t) => t.value);
-      const next = [...components, { type, mugOptions: [], colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }];
+      const next = [...components, { type, mugOptions: [], mirrorOptions: [], colorOptions: [], candleOptions: [], chocolateOptions: [], wineOptions: [] }];
       next.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
       setComponents(next);
     }
@@ -154,6 +160,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
             type: c.type,
             image: c.image || "",
             mugOptions: c.type === "mug" ? mugLooksOf(c) : [],
+            mirrorOptions: c.type === "mirror" ? mirrorLooksOf(c) : [],
             colorOptions: cleanOptions(c.colorOptions),
             candleOptions: cleanOptions(c.candleOptions),
             chocolateOptions: cleanOptions(c.chocolateOptions),
@@ -307,8 +314,18 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
         toast.error("Please add at least one mug photo");
         return;
       }
+      if (comp.type === "mirror" && nameMugLooks(comp.mirrorOptions, "Mirror").some((opt) => !opt.image)) {
+        toast.error("Every mirror needs its own photo");
+        return;
+      }
+      // A package mirror needs at least one mirror photo (a single mirror can use the main photo)
+      if (comp.type === "mirror" && !isSingle && nameMugLooks(comp.mirrorOptions, "Mirror").length === 0) {
+        toast.error("Please add at least one mirror photo");
+        return;
+      }
       // A single item uses its main photo, so only packages need a separate mirror / wine glasses photo
-      if (!isSingle && GIFT_PHOTO_TYPES.includes(comp.type) && !comp.image) {
+      // (the mirror's photos are now its list of mirrors above)
+      if (!isSingle && GIFT_PHOTO_TYPES.includes(comp.type) && comp.type !== "mirror" && !comp.image) {
         toast.error(`Please upload a photo for the ${componentInfo(comp.type).label}`);
         return;
       }
@@ -335,8 +352,16 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     }
     const cleanComponents = components.map((comp) => ({
       type: comp.type,
-      image: !isSingle && GIFT_PHOTO_TYPES.includes(comp.type) ? comp.image || "" : "",
+      // image: !isSingle && GIFT_PHOTO_TYPES.includes(comp.type) ? comp.image || "" : "",
+      // A package mirror's photo is its first mirror (shown on the gift's title row)
+      image:
+        !isSingle && comp.type === "mirror"
+          ? nameMugLooks(comp.mirrorOptions, "Mirror")[0]?.image || ""
+          : !isSingle && GIFT_PHOTO_TYPES.includes(comp.type)
+          ? comp.image || ""
+          : "",
       mugOptions: comp.type === "mug" ? nameMugLooks(comp.mugOptions) : [],
+      mirrorOptions: comp.type === "mirror" ? nameMugLooks(comp.mirrorOptions, "Mirror") : [],
       colorOptions: COLOR_TYPES.includes(comp.type) ? optionsFor(comp.colorOptions) : [],
       candleOptions: comp.type === "candle" ? optionsFor(comp.candleOptions) : [],
       chocolateOptions: comp.type === "chocolate" ? optionsFor(comp.chocolateOptions) : [],
@@ -564,8 +589,21 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
                       photoRequired
                     />
                   )}
+                  {/* Mirrors: customers choose one by its photo; add more mirrors to give them a choice */}
+                  {comp.type === "mirror" && (
+                    <OptionEditor
+                      title="🪞 Mirrors to choose from"
+                      subtitle={`Upload a photo for each mirror. Add another mirror to let customers choose; a name is optional.${isSingle ? " Leave empty to sell just the mirror in the main photo." : ""}`}
+                      options={comp.mirrorOptions || []}
+                      onChange={(list) => setComponentOptions(comp.type, "mirrorOptions", list)}
+                      url={url}
+                      namePlaceholder="Name (optional)"
+                      photoRequired
+                    />
+                  )}
                   {/* A single item already has its main photo */}
-                  {!isSingle && comp.type !== "mug" && (
+                  {/* The mirror's photo is now its list of mirrors above */}
+                  {!isSingle && comp.type !== "mug" && comp.type !== "mirror" && (
                   <GiftPhotoEditor
                     title={`${info.icon} ${info.label} Photo`}
                     value={comp.image || ""}

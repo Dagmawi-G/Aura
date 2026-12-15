@@ -12,7 +12,12 @@ const Stickers = ({ url }) => {
   const [category] = useState("General");
   const [stickerType, setStickerType] = useState("Mix"); // 'Mix' or 'Fixed'
   const [stockQuantity, setStockQuantity] = useState("50");
-  const [typeFilter, setTypeFilter] = useState("All");
+  // const [typeFilter, setTypeFilter] = useState("All");
+  // Mix and Fixed are arranged separately, so there is no "All" list
+  const [typeFilter, setTypeFilter] = useState("Mix");
+  // Drag and drop: the sticker being dragged, and the shown list's order while dragging
+  const [dragId, setDragId] = useState(null);
+  const [dragOrder, setDragOrder] = useState(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -25,6 +30,83 @@ const Stickers = ({ url }) => {
   const [editFile, setEditFile] = useState(null);
   const [editPreview, setEditPreview] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+
+  // Arrange stickers: the order here is the order customers see them in
+  const saveStickerOrder = async (newList) => {
+    const previous = stickers;
+    setStickers(newList);
+    try {
+      const res = await axios.post(`${url}/api/sticker/reorder`, { ids: newList.map((s) => s._id) });
+      if (!res.data.success) throw new Error(res.data.message);
+    } catch (e) {
+      setStickers(previous);
+      toast.error("Could not save the sticker order");
+    }
+  };
+
+  // Moves a sticker before or after its neighbour in the list being shown (All, Mix or Fixed)
+  const moveSticker = (sticker, direction, visible) => {
+    const pos = visible.findIndex((s) => s._id === sticker._id);
+    const neighbour = visible[pos + direction];
+    if (!neighbour) return;
+    const newList = [...stickers];
+    const a = newList.findIndex((s) => s._id === sticker._id);
+    const b = newList.findIndex((s) => s._id === neighbour._id);
+    [newList[a], newList[b]] = [newList[b], newList[a]];
+    saveStickerOrder(newList);
+  };
+
+  // ---- Drag and drop (mouse and touch): hold the ⠿ handle and move the sticker to its new place ----
+  const shownStickers = (list) => list.filter((st) => (st.stickerType || "Mix") === typeFilter);
+
+  const startDrag = (e, sticker) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId); // keep getting moves after leaving the handle
+    } catch (err) {
+      // not available; moves still arrive while over the handle
+    }
+    setDragId(sticker._id);
+    setDragOrder(shownStickers(stickers).map((s) => s._id));
+  };
+
+  const moveDrag = (e) => {
+    if (!dragId) return;
+    // Scroll the page when the finger or mouse nears the top or bottom edge
+    if (e.clientY < 90) window.scrollBy(0, -14);
+    else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
+    const overId = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-sticker-id]")?.dataset.stickerId;
+    if (!overId || overId === dragId) return;
+    setDragOrder((order) => {
+      if (!order) return order;
+      const from = order.indexOf(dragId);
+      const to = order.indexOf(overId);
+      if (from < 0 || to < 0) return order;
+      const next = [...order];
+      next.splice(from, 1);
+      next.splice(to, 0, dragId);
+      return next;
+    });
+  };
+
+  const endDrag = () => {
+    if (!dragId) return;
+    const order = dragOrder;
+    setDragId(null);
+    setDragOrder(null);
+    const shown = shownStickers(stickers);
+    if (!order || order.every((id, i) => shown[i]?._id === id)) return; // nothing moved
+    // Put the new Mix (or Fixed) order back into the full list; the other type keeps its places
+    const byId = new Map(stickers.map((s) => [s._id, s]));
+    const queue = order.map((id) => byId.get(id));
+    saveStickerOrder(stickers.map((s) => ((s.stickerType || "Mix") === typeFilter ? queue.shift() : s)));
+  };
+
+  const moveStickerToFirst = (sticker) => {
+    saveStickerOrder([sticker, ...stickers.filter((s) => s._id !== sticker._id)]);
+    toast.success(`"${sticker.name}" is now first`);
+  };
 
   const fetchStickers = async () => {
     try {
@@ -325,12 +407,14 @@ const Stickers = ({ url }) => {
           <div className="card-header-row justify-between" style={{ flexWrap: "wrap", gap: "10px" }}>
             <div>
               <h2 className="card-section-title">Active Library ({stickers.length})</h2>
-              <p className="card-section-desc">Classified into Mix and Fixed • Click any sticker to edit details or stock</p>
+              {/* <p className="card-section-desc">Classified into Mix and Fixed • Click any sticker to edit details or stock</p> */}
+              <p className="card-section-desc">Drag ⠿ to set the order customers see • Click a sticker to edit it</p>
             </div>
 
             {/* Classification Filter Tabs */}
             <div className="sticker-type-filters" style={{ display: "flex", gap: "6px" }}>
-              {["All", "Mix", "Fixed"].map((type) => {
+              {/* {["All", "Mix", "Fixed"].map((type) => { */}
+              {["Mix", "Fixed"].map((type) => {
                 const count = type === "All"
                   ? stickers.length
                   : stickers.filter((s) => (s.stickerType || "Mix") === type).length;
@@ -369,13 +453,15 @@ const Stickers = ({ url }) => {
               <p>No stickers in library yet. Upload your first sticker on the left.</p>
             </div>
           ) : (
-            <div className="stickers-gallery-grid">
-              {stickers
-                .filter((st) => {
-                  if (typeFilter === "All") return true;
-                  return (st.stickerType || "Mix") === typeFilter;
-                })
-                .map((st) => {
+            <div className={`stickers-gallery-grid ${dragId ? "is-dragging" : ""}`}>
+              {(dragOrder
+                ? dragOrder.map((id) => stickers.find((s) => s._id === id)).filter(Boolean)
+                : stickers.filter((st) => {
+                    if (typeFilter === "All") return true;
+                    return (st.stickerType || "Mix") === typeFilter;
+                  })
+              )
+                .map((st, pos, visible) => {
                   const isFixed = (st.stickerType || "Mix") === "Fixed";
                   const stock = typeof st.stockQuantity === "number" ? st.stockQuantity : 50;
                   const isOut = stock <= 0;
@@ -383,7 +469,8 @@ const Stickers = ({ url }) => {
                   return (
                       <div
                         key={st._id}
-                        className={`gallery-sticker-item ${isOut ? "item-out-of-stock" : ""}`}
+                        data-sticker-id={st._id}
+                        className={`gallery-sticker-item ${isOut ? "item-out-of-stock" : ""} ${dragId === st._id ? "is-dragged" : ""}`}
                         onClick={() => handleStartEdit(st)}
                         title="Click sticker to edit details or stock"
                       >
@@ -432,6 +519,54 @@ const Stickers = ({ url }) => {
                             <span className="sticker-stock-badge badge-in">📦 {stock} left</span>
                           )}
                           <span className="sticker-click-hint">Click to edit</span>
+                          {/* Drag handle: hold and move to arrange (customers see stickers in this order) */}
+                          <div
+                            className="sticker-drag-handle"
+                            onClick={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => startDrag(e, st)}
+                            onPointerMove={moveDrag}
+                            onPointerUp={endDrag}
+                            onPointerCancel={endDrag}
+                            title="Hold and drag to change the order"
+                            aria-label={`Drag ${st.name} to change its place`}
+                          >
+                            <span className="drag-dots">⠿</span> #{pos + 1}
+                          </div>
+                          {/* Arrow buttons: replaced by drag and drop
+                          <div className="sticker-order-bar" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              className="sticker-order-btn"
+                              disabled={pos === 0}
+                              onClick={() => moveSticker(st, -1, visible)}
+                              title="Move earlier"
+                              aria-label={`Move ${st.name} earlier`}
+                            >
+                              ◀
+                            </button>
+                            <span className="sticker-order-num">#{pos + 1}</span>
+                            <button
+                              type="button"
+                              className="sticker-order-btn"
+                              disabled={pos === visible.length - 1}
+                              onClick={() => moveSticker(st, 1, visible)}
+                              title="Move later"
+                              aria-label={`Move ${st.name} later`}
+                            >
+                              ▶
+                            </button>
+                            {pos > 0 && (
+                              <button
+                                type="button"
+                                className="sticker-order-btn first"
+                                onClick={() => moveStickerToFirst(st)}
+                                title="Show this sticker first"
+                              >
+                                ⇤ 1st
+                              </button>
+                            )}
+                          </div>
+                          */}
                         </div>
                       </div>
                       );
