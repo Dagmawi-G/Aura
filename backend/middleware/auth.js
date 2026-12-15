@@ -26,5 +26,19 @@ const adminAuth = async (req, res, next) => {
   }
 };
 
-export { adminAuth };
+// Lets a request through either way; sets req.admin only when a valid admin token was sent
+const optionalAdmin = async (req, res, next) => {
+  const token = req.headers.token || req.headers.authorization?.replace("Bearer ", "");
+  if (!token) return next();
+  try {
+    const token_decode = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await userModel.findById(token_decode.id);
+    if (user && user.role === "admin") req.admin = { id: user._id, role: user.role };
+  } catch (error) {
+    // not an admin; treated as a customer
+  }
+  next();
+};
+
+export { adminAuth, optionalAdmin };
 

@@ -6,6 +6,8 @@ const stickerSchema = new mongoose.Schema({
   category: { type: String, default: "General" },
   stickerType: { type: String, enum: ["Mix", "Fixed"], default: "Mix" },
   stockQuantity: { type: Number, default: 50, min: 0 },
+  // Position chosen by the admin (lower shows first). Stickers never arranged have none.
+  order: { type: Number, default: null },
   createdAt: { type: Date, default: Date.now }
 });
 

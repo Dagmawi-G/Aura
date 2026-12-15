@@ -20,6 +20,7 @@ const componentSchema = new mongoose.Schema({
   type: { type: String, enum: COMPONENT_TYPES, required: true },
   image: { type: String, default: "" }, // photo of this gift set by the admin (mug, mirror, wine glasses)
   mugOptions: [optionSchema],       // mug looks (each with its own photo)
+  mirrorOptions: [optionSchema],    // mirror looks (each with its own photo); customers pick one
   colorOptions: [optionSchema],     // keychain, scrunchy, mini bag, hair pin
   candleOptions: [optionSchema],    // candle (each with its own photo)
   chocolateOptions: [optionSchema], // chocolate
@@ -38,6 +39,8 @@ const foodSchema = new mongoose.Schema({
   components: [componentSchema],
   stickers: [{ type: String }], // IDs or names of stickers customers can pick for the mug
   order: { type: Number, default: 0 },
+  hidden: { type: Boolean, default: false },  // hidden from customers (the admin still sees it)
+  soldOut: { type: Boolean, default: false }, // shown with a "Sold Out" tag and cannot be ordered
 }, { timestamps: true });
 
 // Gifts always appear in this order (mug first)

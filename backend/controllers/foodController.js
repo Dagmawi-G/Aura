@@ -2,7 +2,7 @@ import foodModel, { COMPONENT_TYPES, sortComponents } from "../models/foodModel.
 import fs from "fs";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary.js";
 
-const OPTION_FIELDS = ["mugOptions", "colorOptions", "candleOptions", "chocolateOptions", "wineOptions"];
+const OPTION_FIELDS = ["mugOptions", "mirrorOptions", "colorOptions", "candleOptions", "chocolateOptions", "wineOptions"];
 
 // Options arrive as JSON from the admin form; keep only well-formed entries
 const parseOptions = (raw) => {
@@ -52,6 +52,7 @@ const parseComponents = (raw) => {
       type,
       image: ["mug", "mirror", "wineglass"].includes(type) && typeof comp.image === "string" ? comp.image : "",
       mugOptions: parseOptions(comp.mugOptions),
+      mirrorOptions: type === "mirror" ? parseOptions(comp.mirrorOptions) : [],
       colorOptions: parseOptions(comp.colorOptions),
       candleOptions: parseOptions(comp.candleOptions),
       chocolateOptions: parseOptions(comp.chocolateOptions),
@@ -163,11 +164,33 @@ const updateFood = async (req, res) => {
 // List all food items
 const listFood = async (req, res) => {
   try {
-    const foods = await foodModel.find({}).sort({ order: 1, createdAt: -1 });
+    // const foods = await foodModel.find({}).sort({ order: 1, createdAt: -1 });
+    // Hidden items are left out for customers; the admin sees everything
+    const filter = req.admin ? {} : { hidden: { $ne: true } };
+    const foods = await foodModel.find(filter).sort({ order: 1, createdAt: -1 });
     res.json({ success: true, data: foods });
   } catch (error) {
     console.error("Error listing food items:", error);
     res.status(500).json({ success: false, message: "Error fetching items" });
+  }
+};
+
+// Hide / show an item, or mark it sold out / back in stock
+const setFoodStatus = async (req, res) => {
+  try {
+    const { id, hidden, soldOut } = req.body;
+    const update = {};
+    if (typeof hidden === "boolean") update.hidden = hidden;
+    if (typeof soldOut === "boolean") update.soldOut = soldOut;
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({ success: false, message: "Nothing to change" });
+    }
+    const food = await foodModel.findByIdAndUpdate(id, { $set: update }, { new: true });
+    if (!food) return res.status(404).json({ success: false, message: "Item not found" });
+    res.json({ success: true, data: food });
+  } catch (error) {
+    console.error("Error changing item status:", error);
+    res.status(500).json({ success: false, message: "Error changing item status" });
   }
 };
 
@@ -219,5 +242,5 @@ const removeFood = async (req, res) => {
   }
 };
 
-export { addFood, updateFood, listFood, reorderFood, removeFood };
+export { addFood, updateFood, listFood, reorderFood, removeFood, setFoodStatus };
 

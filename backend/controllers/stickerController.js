@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import stickerModel from "../models/stickerModel.js";
 import fs from "fs";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary.js";
@@ -31,11 +32,37 @@ const addSticker = async (req, res) => {
 // List all stickers
 const listStickers = async (req, res) => {
   try {
-    const stickers = await stickerModel.find({}).sort({ createdAt: -1 });
+    // const stickers = await stickerModel.find({}).sort({ createdAt: -1 });
+    // Arranged stickers first, in the admin's order; never-arranged ones after, newest first
+    const stickers = (await stickerModel.find({})).sort((a, b) => {
+      const ao = typeof a.order === "number", bo = typeof b.order === "number";
+      if (ao && bo) return a.order - b.order;
+      if (ao !== bo) return ao ? -1 : 1;
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
     res.json({ success: true, data: stickers });
   } catch (error) {
     console.error("Error listing stickers:", error);
     res.status(500).json({ success: false, message: "Error fetching stickers" });
+  }
+};
+
+// Save the order the admin arranged: an array of sticker ids, first one shown first
+const reorderStickers = async (req, res) => {
+  try {
+    const ids = req.body.ids;
+    if (!Array.isArray(ids) || ids.length > 2000 || ids.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
+      return res.status(400).json({ success: false, message: "Invalid sticker order" });
+    }
+    if (ids.length > 0) {
+      await stickerModel.bulkWrite(
+        ids.map((id, index) => ({ updateOne: { filter: { _id: id }, update: { $set: { order: index } } } }))
+      );
+    }
+    res.json({ success: true, message: "Sticker order saved" });
+  } catch (error) {
+    console.error("Error reordering stickers:", error);
+    res.status(500).json({ success: false, message: "Error saving sticker order" });
   }
 };
 
@@ -97,4 +124,4 @@ const removeSticker = async (req, res) => {
   }
 };
 
-export { addSticker, listStickers, updateSticker, removeSticker };
+export { addSticker, listStickers, updateSticker, removeSticker, reorderStickers };

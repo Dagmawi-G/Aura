@@ -27,6 +27,8 @@ const MAX_ITEM_QUANTITY = 1000;
 const rejectOrder = (req, res, message) => res.status(400).json({ success: false, message });
 
 const MAX_REFERENCE_LENGTH = 300;
+// Most Mix stickers a customer can put on one mug
+const MAX_MIX_STICKERS = 3;
 
 // Customer-facing wording for a payment the verifier turned down
 const rejectionMessage = (verification, method, minAmount) => {
@@ -83,6 +85,7 @@ const COMPONENT_LABELS = {
 // Which option list each gift type picks from
 const optionKindFor = (type) => {
   if (type === "mug") return { kind: "mug", field: "mugOptions", label: "mug look", required: true };
+  if (type === "mirror") return { kind: "mirror", field: "mirrorOptions", label: "mirror", required: true };
   if (COLOR_TYPES.includes(type)) return { kind: "color", field: "colorOptions", label: "colour", required: true };
   if (type === "candle") return { kind: "candle", field: "candleOptions", label: "candle", required: true };
   if (type === "chocolate") return { kind: "chocolate", field: "chocolateOptions", label: "chocolate type", required: true };
@@ -149,7 +152,7 @@ const buildComponent = (product, comp, chosen) => {
     const wantedId = String(chosen.selectedOption?.id || chosen.selectedOption?._id || "");
     let option = wantedId ? available.find((opt) => String(opt._id) === wantedId) : null;
     // A mug with only one look has nothing to choose (carts saved before looks existed don't send one)
-    if (type === "mug" && !wantedId && available.length === 1) option = available[0];
+    if ((type === "mug" || type === "mirror") && !wantedId && available.length === 1) option = available[0];
     if (wantedId && !option) {
       return { error: `The ${optionKind.label} you chose for ${name} is no longer available. Please choose again.` };
     }
@@ -226,6 +229,13 @@ const buildPricedItems = async (rawItems) => {
     if (!product) {
       return { error: `"${itm.name || "An item"}" is no longer available. Please remove it from your cart.` };
     }
+    // Hidden or sold-out items cannot be ordered
+    if (product.hidden) {
+      return { error: `"${product.name}" is no longer available. Please remove it from your cart.` };
+    }
+    if (product.soldOut) {
+      return { error: `"${product.name}" is sold out. Please remove it from your cart.` };
+    }
     const quantity = Number(itm.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_ITEM_QUANTITY) {
       return { error: `Invalid quantity for "${product.name}".` };
@@ -245,6 +255,19 @@ const buildPricedItems = async (rawItems) => {
         return { error: `The sticker "${st.name || "you selected"}" is no longer available. Please re-select your stickers.` };
       }
       selectedStickers.push({ id: String(sticker._id), name: sticker.name, image: sticker.image });
+    }
+    // Up to 3 Mix stickers, or 1 Fixed sticker on its own
+    const chosen = selectedStickers.map((st) => stickerById.get(st.id));
+    const fixedCount = chosen.filter((st) => st.stickerType === "Fixed").length;
+    const mixCount = chosen.length - fixedCount;
+    if (new Set(selectedStickers.map((st) => st.id)).size !== selectedStickers.length) {
+      return { error: `The same sticker was chosen twice on "${product.name}". Please re-select your stickers.` };
+    }
+    if (mixCount > MAX_MIX_STICKERS) {
+      return { error: `You can choose up to ${MAX_MIX_STICKERS} Mix stickers on "${product.name}".` };
+    }
+    if (fixedCount > 1 || (fixedCount === 1 && mixCount > 0)) {
+      return { error: `A Fixed sticker can't be combined with other stickers on "${product.name}".` };
     }
     items.push({
       foodId: String(product._id),
