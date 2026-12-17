@@ -36,6 +36,7 @@ export function sanitizePhoneInput(value) {
 export function isValidEthiopianPhone(phone) {
   if (!phone) return false;
   const cleaned = String(phone).trim().replace(/[\s-]/g, "");
-  return /^(?:\+251|251|0)\d{9}$/.test(cleaned);
+  // Also accepts the 9 digits alone (911223344), as some phones save numbers that way
+  return /^(?:\+251|251|0)\d{9}$/.test(cleaned) || /^[79]\d{8}$/.test(cleaned);
 }
 

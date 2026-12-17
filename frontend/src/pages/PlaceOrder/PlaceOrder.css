@@ -1465,3 +1465,16 @@
   font-weight: 500;
   font-size: 0.85em;
 }
+
+/* Why the order was not sent, shown right above the Submit button */
+.checkout-form-error {
+  margin: 0.4rem 0 0.7rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.4;
+}

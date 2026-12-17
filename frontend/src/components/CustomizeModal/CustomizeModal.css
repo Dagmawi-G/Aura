@@ -1965,8 +1965,9 @@
 .Toastify__toast-container,
 .Toastify__toast {
   z-index: 99999999 !important;
+  /* No transform here: it made pop-up messages stick to the bottom of the page instead of the screen on phones
   transform: translate3d(0, 0, 99999999px) !important;
-  -webkit-transform: translate3d(0, 0, 99999999px) !important;
+  -webkit-transform: translate3d(0, 0, 99999999px) !important; */
 }
 
 

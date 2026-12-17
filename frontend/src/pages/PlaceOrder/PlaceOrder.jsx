@@ -263,37 +263,62 @@ const PlaceOrder = () => {
     setTimeout(() => setCopiedRef(false), 2500);
   };
 
+  // What stops the order, shown next to the Submit button (and as a pop-up), with the page scrolled to the field
+  const [formError, setFormError] = useState("");
+  const failOrder = (message, fieldId) => {
+    toast.error(message);
+    setFormError(message);
+    const el = fieldId && document.getElementById(fieldId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (typeof el.focus === "function" && /^(INPUT|TEXTAREA)$/.test(el.tagName)) el.focus({ preventScroll: true });
+    }
+  };
+
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
+    setFormError("");
 
-    if (!customerName.trim() || !customerPhone.trim()) {
-      toast.error("Please provide your name and phone number");
-      return;
+    // if (!customerName.trim() || !customerPhone.trim()) {
+    //   toast.error("Please provide your name and phone number");
+    //   return;
+    // }
+    if (cartItems.length === 0) {
+      return failOrder("Your cart is empty. Please add an item first.");
+    }
+    if (!customerName.trim()) {
+      return failOrder("Please enter your name.", "co-name");
+    }
+    if (!customerPhone.trim()) {
+      return failOrder("Please enter your phone number.", "co-phone");
     }
 
     if (!isValidEthiopianPhone(customerPhone)) {
-      toast.error("Primary phone number must have 9 digits after 0, 251, or +251 (e.g. 0911223344)");
-      return;
+      const digits = customerPhone.replace(/\D/g, "").length;
+      return failOrder(
+        `Your phone number looks incomplete (${digits} digits). Please enter it like 0911223344 or +251911223344.`,
+        "co-phone"
+      );
     }
 
     if (customerSecondaryPhone.trim() && !isValidEthiopianPhone(customerSecondaryPhone)) {
-      toast.error("Additional phone number must have 9 digits after 0, 251, or +251");
-      return;
+      return failOrder("The additional phone number looks incomplete. Please fix it or leave it empty.", "co-phone2");
     }
 
     if (!deliveryType) {
-      toast.error("Please choose store pickup or delivery");
-      return;
+      return failOrder("Please choose Store Pickup or Delivery.", "co-fulfillment");
     }
 
     if (deliveryType === "Delivery" && !selectedLocation) {
-      toast.error("Please choose your delivery location");
-      return;
+      return failOrder("Please choose your delivery location.", "co-location");
     }
 
     if (!deliveryDate) {
-      toast.error(`Please select your ${deliveryType === "Pickup" ? "pickup" : "delivery"} date`);
-      return;
+      return failOrder(`Please choose your ${deliveryType === "Pickup" ? "pickup" : "delivery"} date.`, "co-date");
+    }
+
+    if (!selectedPaymentMethod) {
+      return failOrder("Please choose the account you paid to.", "co-payment-method");
     }
 
     // if (deliveryType === "Delivery" && !deliveryAddress.trim()) {
@@ -302,12 +327,10 @@ const PlaceOrder = () => {
     // }
 
     if (uploadingProof) {
-      toast.error("Please wait for your screenshot to finish uploading");
-      return;
+      return failOrder("Please wait for your screenshot to finish uploading.", "co-proof");
     }
     if (!paymentProof) {
-      toast.error("Please upload a screenshot of your payment");
-      return;
+      return failOrder("Please upload a screenshot of your payment.", "co-proof");
     }
     // The transaction number is no longer asked for
     // if (!paymentReference.trim()) {
@@ -315,8 +338,7 @@ const PlaceOrder = () => {
     //   return;
     // }
     if (!payerName.trim()) {
-      toast.error("Please enter the payer's name (the name on the account that paid)");
-      return;
+      return failOrder("Please enter the payer's name (the name on the account that paid).", "co-payer");
     }
 
     setSubmitting(true);
@@ -353,11 +375,17 @@ const PlaceOrder = () => {
         else clearCart();
         toast.success(res.data.message || "Order placed successfully!");
       } else {
-        toast.error(res.data.message || "Failed to submit order");
+        failOrder(res.data.message || "Your order could not be submitted. Please try again.");
       }
     } catch (err) {
       console.error(err);
-      toast.error(err.response?.data?.message || "Error submitting order");
+      // toast.error(err.response?.data?.message || "Error submitting order");
+      failOrder(
+        err.response?.data?.message ||
+          (err.response
+            ? "Your order could not be submitted. Please try again."
+            : "Could not reach the store. Please check your internet connection and try again.")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -529,7 +557,8 @@ const PlaceOrder = () => {
         </p>
       </div>
 
-      <form onSubmit={handleSubmitOrder} className="checkout-grid-layout">
+      {/* noValidate: our own checks run and explain what is missing (the browser's checks often stop the button silently on phones) */}
+      <form onSubmit={handleSubmitOrder} className="checkout-grid-layout" noValidate>
         {/* Left Column: Customer & Delivery Info */}
         <div className="checkout-left-col">
           <div className="checkout-section-card aura-glass">
@@ -540,6 +569,7 @@ const PlaceOrder = () => {
                   Order Buyer's Name <span className="label-req">*</span>
                 </label>
                 <input
+                  id="co-name"
                   type="text"
                   className="form-input"
                   placeholder="Name"
@@ -552,12 +582,13 @@ const PlaceOrder = () => {
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Primary Phone Number <span className="label-req">*</span></label>
+                  {/* No maxLength: a pasted "+251-911-223-344" must be cleaned before it is cut to size */}
                   <input
+                    id="co-phone"
                     type="tel"
                     inputMode="tel"
                     className="form-input"
                     placeholder="e.g. 0911223344 or +251911223344"
-                    maxLength={13}
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(sanitizePhoneInput(e.target.value))}
                     required
@@ -568,11 +599,11 @@ const PlaceOrder = () => {
                 <div className="form-group">
                   <label className="form-label">Additional Phone Number (Optional)</label>
                   <input
+                    id="co-phone2"
                     type="tel"
                     inputMode="tel"
                     className="form-input"
                     placeholder="e.g. 0922334455 (Backup contact)"
-                    maxLength={13}
                     value={customerSecondaryPhone}
                     onChange={(e) => setCustomerSecondaryPhone(sanitizePhoneInput(e.target.value))}
                   />
@@ -581,7 +612,7 @@ const PlaceOrder = () => {
               </div>
 
               {/* 🏬 Pickup or 🚚 Delivery for the whole order */}
-              <div className="form-group">
+              <div className="form-group" id="co-fulfillment">
                 <label className="form-label">How would you like to get your order? <span className="label-req">*</span></label>
                 <div className="fulfillment-choice-row">
                   <button
@@ -617,7 +648,7 @@ const PlaceOrder = () => {
 
               {deliveryType === "Delivery" && (
                 <>
-                  <div className="form-group">
+                  <div className="form-group" id="co-location">
                     <label className="form-label">Delivery Location <span className="label-req">*</span></label>
                     <div className="location-choice-grid">
                       {deliveryLocations.map((loc) => (
@@ -651,7 +682,7 @@ const PlaceOrder = () => {
               )}
 
               {deliveryType && (
-                <div className="form-group">
+                <div className="form-group" id="co-date">
                   <label className="form-label">
                     📅 {deliveryType === "Pickup" ? "Pickup Date" : "Delivery Date"} <span className="label-req">*</span>
                   </label>
@@ -848,7 +879,7 @@ const PlaceOrder = () => {
           </div>
 
           {/* 3. Official Payment Method Symbols & Copyable Details Pop-up */}
-          <div className="checkout-section-card aura-glass payment-method-selector-card">
+          <div className="checkout-section-card aura-glass payment-method-selector-card" id="co-payment-method">
             <div className="section-card-header-row">
               <h2 className="section-card-title">💳 3. Choose Payment Method</h2>
               <span className="copy-hint-pill">Tap Symbol to View & Copy Account</span>
@@ -1040,6 +1071,7 @@ const PlaceOrder = () => {
             {proofMode !== "reference" && (
               <div className="form-group">
                 <label className="form-label">📸 Payment screenshot</label>
+                <div id="co-proof" />
                 <PhotoUpload
                   value={paymentProof}
                   onChange={setPaymentProof}
@@ -1083,6 +1115,7 @@ const PlaceOrder = () => {
               <input
                 type="text"
                 className="form-input"
+                id="co-payer"
                 placeholder="Name on the account that paid"
                 value={payerName}
                 onChange={(e) => setPayerName(e.target.value)}
@@ -1093,12 +1126,24 @@ const PlaceOrder = () => {
               <span className="field-hint">As it appears on the Telebirr or bank account that sent the money.</span>
             </div>
 
+            {/* Why the order was not sent, right above the button */}
+            {formError && (
+              <div className="checkout-form-error" role="alert">
+                ⚠️ {formError}
+              </div>
+            )}
+
             <button
               type="submit"
               className="btn-submit-order"
               disabled={submitting || uploadingProof}
             >
-              {submitting ? "Checking payment & submitting..." : `Submit Order — Pay ቀብድ ${prepaymentAmount} ${settings.currency} Now`}
+              {/* {submitting ? "Checking payment & submitting..." : `Submit Order — Pay ቀብድ ${prepaymentAmount} ${settings.currency} Now`} */}
+              {submitting
+                ? "Checking payment & submitting..."
+                : uploadingProof
+                ? "Uploading your screenshot..."
+                : `Submit Order — Pay ቀብድ ${prepaymentAmount} ${settings.currency} Now`}
             </button>
 
             <p className="instant-verification-note">
