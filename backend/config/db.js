@@ -9,8 +9,12 @@ export const connectDB = async () => {
     return;
   }
   try {
-    await mongoose.connect(mongoUrl);
-    console.log("\x1b[32m[Database]\x1b[0m DB Connected successfully");
+    // await mongoose.connect(mongoUrl);
+    // Which database to use: MONGO_DB_NAME when set (npm run dev sets "test" in nodemon.json),
+    // otherwise the one named in the connection string (food-del, used in production)
+    const dbName = process.env.MONGO_DB_NAME || undefined;
+    await mongoose.connect(mongoUrl, dbName ? { dbName } : {});
+    console.log(`\x1b[32m[Database]\x1b[0m DB Connected successfully (database: ${mongoose.connection.db.databaseName})`);
   } catch (error) {
     console.error("\x1b[31m[Database Error]\x1b[0m Failed to connect to MongoDB:", error.message);
   }

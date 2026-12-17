@@ -344,12 +344,19 @@ const reserveStickerStock = async (needs, { skipDeleted = false } = {}) => {
 // Guest Order Submission with Payment Proof
 const submitGuestOrder = async (req, res) => {
   try {
-    const cleanPrimaryPhone = String(req.body.customerPhone || "").trim().replace(/[\s-]/g, "");
+    // const cleanPrimaryPhone = String(req.body.customerPhone || "").trim().replace(/[\s-]/g, "");
+    // Spaces, hyphens, dots and brackets are ignored; 9 digits alone (911223344) get a leading 0
+    const tidyPhone = (value) => {
+      const p = String(value || "").trim().replace(/[\s\-().]/g, "");
+      return /^[79]\d{8}$/.test(p) ? `0${p}` : p;
+    };
+    const cleanPrimaryPhone = tidyPhone(req.body.customerPhone);
     if (!ETHIOPIAN_PHONE_REGEX.test(cleanPrimaryPhone)) {
       return rejectOrder(req, res, "Primary phone number must have 9 digits after 0, 251, or +251");
     }
 
-    const cleanSecondaryPhone = String(req.body.secondaryPhone || "").trim().replace(/[\s-]/g, "");
+    // const cleanSecondaryPhone = String(req.body.secondaryPhone || "").trim().replace(/[\s-]/g, "");
+    const cleanSecondaryPhone = tidyPhone(req.body.secondaryPhone);
     if (cleanSecondaryPhone && !ETHIOPIAN_PHONE_REGEX.test(cleanSecondaryPhone)) {
       return rejectOrder(req, res, "Additional phone number must have 9 digits after 0, 251, or +251");
     }
