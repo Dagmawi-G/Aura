@@ -131,7 +131,6 @@ const Analytics = ({ url }) => {
   const deliveryOrders = nonCancelledOrders.filter((o) => o.deliveryType === "Delivery");
   const pickupOrders = nonCancelledOrders.filter((o) => o.deliveryType === "Pickup");
   const totalDeliveryFees = deliveryOrders.reduce((sum, o) => sum + (Number(o.deliveryFee) || 0), 0);
-  const deliveryFeeSplit = sumParts(deliveryOrders, (o) => o.deliveryFee);
   // Delivery orders per delivery location (orders from before locations have none)
   const locationCounts = {};
   deliveryOrders.forEach((o) => {
@@ -392,12 +391,13 @@ const Analytics = ({ url }) => {
               <div className="sec-sub">
                 {totalDeliveryFees.toLocaleString()} {currency} total delivery fees
               </div>
-              {totalDeliveryFees > 0 && <div className="sec-sub">{paidRemaining(deliveryFeeSplit.paid, deliveryFeeSplit.remaining)}</div>}
+              {/* Top locations: removed
               {topLocations.length > 0 && (
                 <div className="sec-sub">
                   Top locations: {topLocations.map(([name, count]) => `${name} (${count})`).join(", ")}
                 </div>
               )}
+              */}
             </div>
 
             {/* Stickers Applied card: removed
