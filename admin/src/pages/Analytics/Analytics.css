@@ -783,3 +783,25 @@
   }
 }
 
+
+/* Paid / Remaining amounts */
+.money-paid { color: #15803d; }
+.money-remaining { color: #b45309; }
+.money-note { font-size: 0.72rem; color: #5e4c40; }
+.money-split-line {
+  font-size: 0.75rem;
+  color: #5e4c40;
+  margin: 0.15rem 0 0.3rem;
+}
+
+/* Three main cards and two smaller ones (Average Order Value and Stickers Applied were removed) */
+.primary-metrics-grid { grid-template-columns: repeat(3, 1fr); }
+.secondary-metrics-grid { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 1024px) {
+  .primary-metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  .primary-metrics-grid .revenue-card { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .primary-metrics-grid,
+  .secondary-metrics-grid { grid-template-columns: 1fr; }
+}
