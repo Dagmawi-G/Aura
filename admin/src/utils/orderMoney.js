@@ -12,12 +12,20 @@ export const orderMoney = (order) => {
   return { total, paid, remaining: total - paid };
 };
 
-// The paid / remaining split of one part of an order (an item, the delivery fee...),
-// in the same proportion as the whole order
-export const splitPart = (order, amount) => {
+// The paid / remaining split of one part of an order: an item line, or a fee (isFee = true).
+// Money paid goes to the items first; only what is left over goes to the delivery and urgent fees.
+// Several items in one order share it by their price.
+export const splitPart = (order, amount, isFee = false) => {
   const { total, paid } = orderMoney(order);
   const value = Math.max(0, Number(amount) || 0);
   if (total <= 0) return { paid: 0, remaining: 0 };
-  const paidPart = value * (paid / total);
+  const itemsTotal = Math.min(
+    total,
+    (order.items || []).reduce((sum, i) => sum + (Number(i.price) || 0) * (Number(i.quantity) || 1), 0)
+  );
+  const paidToItems = Math.min(paid, itemsTotal);
+  const poolPaid = isFee ? paid - paidToItems : paidToItems;
+  const pool = isFee ? total - itemsTotal : itemsTotal;
+  const paidPart = pool > 0 ? Math.min(value, value * (poolPaid / pool)) : 0;
   return { paid: paidPart, remaining: value - paidPart };
 };

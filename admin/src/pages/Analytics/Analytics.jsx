@@ -111,7 +111,7 @@ const Analytics = ({ url }) => {
   const sumParts = (list, amountOf) =>
     list.reduce(
       (sum, o) => {
-        const part = splitPart(o, amountOf(o));
+        const part = splitPart(o, amountOf(o), true); // used for fees only
         return { paid: sum.paid + part.paid, remaining: sum.remaining + part.remaining };
       },
       { paid: 0, remaining: 0 }
