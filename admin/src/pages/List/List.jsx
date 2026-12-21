@@ -4,7 +4,18 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import AddItemModal from "../../components/AddItemModal/AddItemModal";
 import { getImageUrl } from "../../assets/assets";
-import { componentsLabel, componentsOf, componentInfo, isSoldOut } from "../../assets/itemTypes";
+import { componentsLabel, componentsOf, componentInfo, extraChoices, giftChoices, isSoldOut } from "../../assets/itemTypes";
+
+// The quantities of a package: one per choice (Mug 1, Mug 2...), or one for a gift without choices
+const stockChips = (item) =>
+  componentsOf(item).flatMap((gift) => {
+    const info = componentInfo(gift);
+    const own = typeof gift.stock === "number" ? [{ key: gift.type, icon: info.icon, name: info.label, stock: gift.stock }] : [];
+    const choices = [...giftChoices(gift), ...extraChoices(gift)]
+      .filter((opt) => typeof opt.stock === "number" && opt.active !== false)
+      .map((opt) => ({ key: opt._id || `${gift.type}-${opt.name}`, icon: info.icon, name: opt.name, stock: opt.stock }));
+    return [...own, ...choices];
+  });
 
 const List = ({ url }) => {
   const [list, setList] = useState([]);
@@ -396,15 +407,13 @@ const List = ({ url }) => {
                     <span className="product-type-badge">{componentsLabel(item)}</span>
 
                     {/* Quantity left of each gift in a package */}
-                    {componentsOf(item).length > 1 && componentsOf(item).some((c) => typeof c.stock === "number") && (
+                    {componentsOf(item).length > 1 && stockChips(item).length > 0 && (
                       <div className="package-stock-row">
-                        {componentsOf(item)
-                          .filter((c) => typeof c.stock === "number")
-                          .map((c) => (
-                            <span key={c.type} className={`package-stock-chip ${c.stock <= 0 ? "is-out" : ""}`}>
-                              {componentInfo(c.type).icon} {componentInfo(c.type).label}: {c.stock}
-                            </span>
-                          ))}
+                        {stockChips(item).map((chip) => (
+                          <span key={chip.key} className={`package-stock-chip ${chip.stock <= 0 ? "is-out" : ""}`}>
+                            {chip.icon} {chip.name}: {chip.stock}
+                          </span>
+                        ))}
                       </div>
                     )}
 

@@ -748,3 +748,17 @@ textarea.form-input {
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+/* Quantity of each choice (packages) */
+.option-stock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.option-stock .form-input { width: 78px; }
+.option-stock.is-missing .form-input { border-color: var(--danger); }
+.wineglass-stock { max-width: 160px; }

@@ -13,12 +13,19 @@ export const COMPONENT_TYPES = [
 
 export const COLOR_TYPES = ["keychain", "scrunchy", "minibag", "hairpin"];
 
-export const componentInfo = (type) => COMPONENT_TYPES.find((t) => t.value === type) || { value: type, label: type, icon: "🎁" };
+// Takes a gift, or just its type. Kinds the admin added carry their own name and icon.
+export const componentInfo = (gift) => {
+  const type = typeof gift === "string" ? gift : gift?.type;
+  const own = gift?.custom;
+  if (own?.label) return { value: type, label: own.label, icon: own.icon || "🎁" };
+  return COMPONENT_TYPES.find((t) => t.value === type) || { value: type, label: "Item", icon: "🎁" };
+};
 
-// Gifts always appear in this order (mug first)
+// Gifts always appear in this order (mug first, kinds added by the admin last)
 export const sortComponents = (list) => {
   const order = COMPONENT_TYPES.map((t) => t.value);
-  return [...list].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  const rankOf = (type) => (order.includes(type) ? order.indexOf(type) : order.length);
+  return [...list].sort((a, b) => rankOf(a.type) - rankOf(b.type));
 };
 
 // The gifts in a package (items saved before packages are a single mug)
@@ -27,13 +34,35 @@ export const componentsOf = (item) =>
 
 // "☕ Mug · 🪞 Mirror · 🍫 Chocolate"
 export const componentsLabel = (item) =>
-  componentsOf(item).map((c) => `${componentInfo(c.type).icon} ${componentInfo(c.type).label}`).join(" · ");
+  componentsOf(item).map((c) => `${componentInfo(c).icon} ${componentInfo(c).label}`).join(" · ");
 
-// How many of a package can still be sold: the lowest stock among its gifts (null = no limit).
+// Which list of choices each gift uses, and how many can still be sold (null = no limit).
 // Must match backend/utils/packageStock.js
+const OPTION_FIELD = { mug: "mugOptions", mirror: "mirrorOptions", candle: "candleOptions", chocolate: "chocolateOptions", wineglass: "wineOptions" };
+export const giftChoices = (gift) =>
+  gift[gift.custom ? "customOptions" : COLOR_TYPES.includes(gift.type) ? "colorOptions" : OPTION_FIELD[gift.type]] || [];
+
+// Optional extras of a kind the admin added, e.g. a gift box for a bracelet
+export const extraChoices = (gift) =>
+  gift.custom?.extras ? (gift.extraOptions || []).filter((opt) => opt.active !== false) : [];
+
+// Gifts with nothing to pick have one quantity of their own: the wine glasses, and some added kinds
+export const hasOwnStock = (gift) => gift.type === "wineglass" || gift.custom?.choice === "none";
+
+const giftLeft = (gift) => {
+  const limits = typeof gift.stock === "number" ? [gift.stock] : [];
+  // Wines are an optional extra, so running out of them does not stop the package
+  const choices = hasOwnStock(gift) ? [] : giftChoices(gift).filter((opt) => opt.active !== false);
+  if (choices.length > 0 && choices.every((opt) => typeof opt.stock === "number")) {
+    limits.push(choices.reduce((sum, opt) => sum + Math.max(0, opt.stock), 0));
+  }
+  return limits.length > 0 ? Math.min(...limits) : null;
+};
+
+// How many of a package can still be sold: the lowest of its gifts (null = no limit)
 export const packageStockLeft = (item) => {
   const gifts = componentsOf(item);
-  const limits = gifts.length > 1 ? gifts.map((c) => c.stock).filter((n) => typeof n === "number") : [];
+  const limits = gifts.length > 1 ? gifts.map(giftLeft).filter((n) => n !== null) : [];
   return limits.length > 0 ? Math.max(0, Math.min(...limits)) : null;
 };
 

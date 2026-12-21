@@ -279,3 +279,8 @@ html {
     padding: 0.85rem 0.75rem 2rem;
   }
 }
+
+/* Messages show above every window (the windows use z-index 10000) */
+.Toastify__toast-container {
+  z-index: 100000 !important;
+}

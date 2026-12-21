@@ -7,7 +7,7 @@ import { getImageUrl } from "../../assets/assets";
  * Photo of one gift in a package (mug, mirror), uploaded by the admin and shown to customers.
  * Props: title, value (stored image), onChange(image), url
  */
-const GiftPhotoEditor = ({ title, value, onChange, url }) => {
+const GiftPhotoEditor = ({ title, value, onChange, url, required = true }) => {
   const [uploading, setUploading] = useState(false);
   const inputId = `gift-photo-${title.replace(/\W/g, "")}`;
 
@@ -41,7 +41,7 @@ const GiftPhotoEditor = ({ title, value, onChange, url }) => {
   return (
     <div className="form-group option-editor gift-photo-editor">
       <label className="form-label">
-        {title} <span className="label-req">*</span>
+        {title} {required ? <span className="label-req">*</span> : <span className="label-opt">(optional)</span>}
       </label>
       <p className="label-subtext">Shown to customers for this gift when they customise the package.</p>
       <div className="gift-photo-row">

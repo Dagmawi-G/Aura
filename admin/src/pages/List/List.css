@@ -395,7 +395,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  margin-top: auto;
+  /* margin-top: auto; */
   padding-top: 0.5rem;
   border-top: 1px dashed var(--border);
 }
@@ -887,3 +887,6 @@
   color: var(--text-main);
 }
 .package-stock-chip.is-out { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+
+/* Cards in a row share one height: any spare space goes below the details, so the buttons line up */
+.product-card-body .product-reorder-bar { margin-top: auto; }

@@ -1,0 +1,175 @@
+/* Kinds of items the admin added */
+.gift-kind-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gift-kind-chip .package-chip {
+  flex: 1;
+}
+.gift-kind-actions {
+  display: flex;
+  gap: 4px;
+}
+.gift-kind-actions button {
+  flex: 1;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gift-kind-actions button.danger {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: var(--danger);
+}
+.gift-kind-actions button.danger:hover {
+  background: var(--danger);
+  color: #fff;
+}
+/* The item's name: beige, and dark brown once it is ticked, so it stands apart from the buttons */
+.gift-kind-chip .package-chip {
+  background: var(--surface);
+}
+.package-contents-grid .package-chip.selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.package-contents-grid .package-chip.selected .sticker-check {
+  color: #fff;
+}
+.package-chip.new-kind-chip {
+  border-style: dashed;
+  color: var(--accent);
+  align-self: start;
+}
+.gift-kind-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+.gift-kind-panel.danger {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+.gift-kind-panel p {
+  font-size: 0.85rem;
+  margin: 0;
+}
+.gift-kind-icons,
+.gift-kind-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gift-kind-icons button,
+.gift-kind-choices button {
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-main);
+  cursor: pointer;
+}
+.gift-kind-icons button {
+  width: 38px;
+  height: 38px;
+  font-size: 1.1rem;
+}
+.gift-kind-choices button {
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.gift-kind-icons button.selected,
+.gift-kind-choices button.selected {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+.gift-kind-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gift-kind-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.btn-kind-save {
+  padding: 0.5rem 1.1rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-kind-save.delete {
+  background: var(--danger);
+}
+.btn-kind-save:disabled {
+  opacity: 0.6;
+}
+.gift-kind-removed {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.gift-kind-removed button {
+  padding: 4px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gift-kind-text-rules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.gift-kind-text-rules .form-input {
+  width: 80px;
+  margin-left: 8px;
+  display: inline-block;
+}
+.gift-kind-panel p.gift-kind-note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+.gift-kind-text-rules .form-input.gift-kind-extras-name {
+  width: 190px;
+}

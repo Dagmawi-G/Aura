@@ -15,6 +15,7 @@ import { getImageUrl } from "../../assets/assets";
  *   showExtraPrice   {boolean}
  *   allowDefault     {boolean} — let the admin mark one choice as already chosen (not for optional add-ons)
  *   photoRequired    {boolean} — only a hint; the admin can still save without one
+ *   showStock        {boolean} — ask for the quantity of each choice (packages)
  */
 const OptionEditor = ({
   title,
@@ -26,7 +27,8 @@ const OptionEditor = ({
   showExtraPrice = true,
   photoRequired = false,
   showColor = false,
-  allowDefault = true
+  allowDefault = true,
+  showStock = false
 }) => {
   const [uploadingIndex, setUploadingIndex] = useState(-1);
 
@@ -134,6 +136,9 @@ const OptionEditor = ({
                   onChange={(e) => update(index, { name: e.target.value })}
                 />
                 {showExtraPrice && (
+                  <label className="option-stock">
+                  {/* Labelled when the quantity is next to it, so the two are not mixed up */}
+                  {showStock && <span>+ Price</span>}
                   <input
                     type="number"
                     min="0"
@@ -144,6 +149,23 @@ const OptionEditor = ({
                     value={opt.extraPrice ?? 0}
                     onChange={(e) => update(index, { extraPrice: e.target.value })}
                   />
+                  </label>
+                )}
+                {showStock && (
+                  <label className={`option-stock ${opt.active !== false && String(opt.stock ?? "") === "" ? "is-missing" : ""}`}>
+                    <span>Qty *</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      step="1"
+                      className="form-input form-input-sm"
+                      placeholder="0"
+                      title="How many are left. At 0 customers cannot choose it"
+                      value={opt.stock ?? ""}
+                      onChange={(e) => update(index, { stock: e.target.value.replace(/[^\d]/g, "") })}
+                    />
+                  </label>
                 )}
                 {allowDefault && options.length > 1 && (
                   <button

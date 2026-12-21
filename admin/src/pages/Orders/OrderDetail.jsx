@@ -206,7 +206,7 @@ const OrderDetail = ({ url }) => {
   const totalMugs = (order.items || []).reduce((s, i) => s + (i.quantity || 0), 0);
   // Orders placed before delivery locations were pinned on a map and can show a route
   const hasMapRoute = Boolean(order?.customerCoordinates?.lat && order?.customerCoordinates?.lng);
-  const optionLabel = { mug: "☕ Mug", mirror: "🪞 Mirror", color: "🎨 Colour", candle: "🕯️ Candle", chocolate: "🍫 Chocolate", wine: "🍷 Wine" };
+  const optionLabel = { mug: "☕ Mug", mirror: "🪞 Mirror", color: "🎨 Colour", candle: "🕯️ Candle", chocolate: "🍫 Chocolate", wine: "🍷 Wine", photo: "🖼️ Choice" };
   const downloadName = (item, i, type) => `${order.orderNumber}-item${i + 1}-${type || "photo"}-${(item.name || "photo").replace(/\W+/g, "-")}`;
   // Cloudinary only sends a file as a download when asked to with fl_attachment
   const downloadUrl = (src) => (src.includes("res.cloudinary.com") ? src.replace("/upload/", "/upload/fl_attachment/") : src);
@@ -630,7 +630,7 @@ const OrderDetail = ({ url }) => {
 
                   {/* What the customer chose for each gift in the package */}
                   {(item.components || []).map((comp, ci) => {
-                    const info = componentInfo(comp.type);
+                    const info = componentInfo(comp);
                     const multi = (item.components || []).length > 1;
                     return (
                       <div key={ci} className={multi ? "component-print-group" : ""}>
@@ -679,6 +679,26 @@ const OrderDetail = ({ url }) => {
                             </span>
                           </div>
                         )}
+
+                        {/* Name or text for an item (the mug's written name is below) */}
+                        {comp.type !== "mug" && comp.customText && (
+                          <div className="custom-print-box">
+                            <span className="custom-print-label">✍️ Text:</span>
+                            <span className="custom-print-val">"{comp.customText}"</span>
+                          </div>
+                        )}
+
+                        {/* Optional extras added to it */}
+                        {(comp.selectedExtras || []).map((extra) => (
+                          <div key={extra.id} className="custom-print-box option-print-box">
+                            <span className="custom-print-label">➕ Extra:</span>
+                            {extra.image && <img src={getImageUrl(extra.image, url)} alt={extra.name} className="option-print-thumb" />}
+                            <span className="custom-print-val">
+                              {extra.name}
+                              {extra.extraPrice > 0 ? ` (+${extra.extraPrice} ${currency})` : ""}
+                            </span>
+                          </div>
+                        ))}
 
                         {comp.type === "mirror" && !comp.initials && (
                           <div className="custom-print-box plain">
