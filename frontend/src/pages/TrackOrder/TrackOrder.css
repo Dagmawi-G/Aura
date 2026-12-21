@@ -579,3 +579,6 @@
     font-size: 0.62rem;
   }
 }
+
+/* Ordered, Payment Verified, Completed, Delivered, Cancelled (after the phone rules, so it applies there too) */
+.stepper-steps.five-steps { grid-template-columns: repeat(5, 1fr); }

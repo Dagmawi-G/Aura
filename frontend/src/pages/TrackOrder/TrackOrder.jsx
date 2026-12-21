@@ -134,6 +134,8 @@ const TrackOrder = () => {
 
   const getStepActiveIndex = (status) => {
     switch (normalizeStatus(status)) {
+      case "Delivered":
+        return 3;
       case "Completed":
         return 2;
       case "Payment Verified":
@@ -246,7 +248,7 @@ const TrackOrder = () => {
                     {(() => {
                       const displayStatus = normalizeStatus(order.status);
                       const pillClass =
-                        displayStatus === "Completed"
+                        displayStatus === "Completed" || displayStatus === "Delivered"
                           ? "completed"
                           : displayStatus === "Cancelled"
                           ? "cancelled"
@@ -273,9 +275,12 @@ const TrackOrder = () => {
                     <span className="summary-label">Due Date</span>
                     <span className="summary-value due-val">
                       📅 {order.deliveryDate || "Today"}
+                      {/* No countdown once the order is delivered */}
+                      {order.status !== "Delivered" && (
                       <span className={`track-countdown-badge ${countdown.status}`}>
                         {countdown.text}
                       </span>
+                      )}
                     </span>
                   </div>
 
@@ -289,11 +294,12 @@ const TrackOrder = () => {
 
                 {/* Progress Tracker Stepper */}
                 <div className="stepper-progress-wrap">
-                  <div className="stepper-steps four-steps">
+                  <div className="stepper-steps five-steps">
                     {[
                       { title: "Ordered", icon: "🛍️" },
                       { title: "Payment Verified", icon: "💳" },
                       { title: "Completed", icon: "🎉" },
+                      { title: "Delivered", icon: order.deliveryType === "Pickup" ? "🤝" : "🚚" },
                       { title: "Cancelled", icon: "❌", isCancelStep: true }
                     ].map((step, idx) => {
                       const isOrderCancelled = normalizeStatus(order.status) === "Cancelled";

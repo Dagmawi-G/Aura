@@ -1,7 +1,7 @@
 import axios from "axios";
 import { createContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { cartItemUnitPrice } from "../utils/itemTypes";
+import { cartItemUnitPrice, isSoldOut, packageStockLeft } from "../utils/itemTypes";
 
 export const StoreContext = createContext(null);
 
@@ -296,6 +296,20 @@ const StoreContextProvider = (props) => {
     toast.info("Item removed from cart");
   };
 
+  // Message when the items need more of a package than is left in stock, or ""
+  const stockProblem = (items) => {
+    const needs = new Map();
+    for (const itm of items || []) needs.set(String(itm.foodId), (needs.get(String(itm.foodId)) || 0) + (Number(itm.quantity) || 0));
+    for (const [foodId, quantity] of needs) {
+      const product = food_list.find((f) => String(f._id) === foodId);
+      if (!product) continue;
+      if (isSoldOut(product)) return `"${product.name}" is sold out. Please remove it from your cart.`;
+      const left = packageStockLeft(product);
+      if (left !== null && quantity > left) return `Only ${left} of "${product.name}" left. Please lower the quantity.`;
+    }
+    return "";
+  };
+
   // Update quantity
   const updateCartQuantity = (cartItemId, delta) => {
     setCartItems((prev) =>
@@ -424,6 +438,7 @@ const StoreContextProvider = (props) => {
     addCustomizedItemToCart,
     removeFromCart,
     updateCartQuantity,
+    stockProblem,
     updateCartItem,
     clearCart,
     buyNowItem,

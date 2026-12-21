@@ -48,6 +48,8 @@ const PlaceOrder = () => {
     getTotalCartAmount,
     getTotalItemCount,
     computePrepayment,
+    stockProblem,
+    fetchFoodList,
     getDeliveryLocations,
     settings
   } = useContext(StoreContext);
@@ -275,6 +277,13 @@ const PlaceOrder = () => {
     }
   };
 
+  // Check the stock when checkout opens, before the customer pays
+  useEffect(() => {
+    fetchFoodList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const stockMessage = stockProblem(cartItems);
+
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setFormError("");
@@ -285,6 +294,9 @@ const PlaceOrder = () => {
     // }
     if (cartItems.length === 0) {
       return failOrder("Your cart is empty. Please add an item first.");
+    }
+    if (stockMessage) {
+      return failOrder(stockMessage, "co-stock");
     }
     if (!customerName.trim()) {
       return failOrder("Please enter your name.", "co-name");
@@ -374,6 +386,7 @@ const PlaceOrder = () => {
         if (buyNowItem) clearBuyNow();
         else clearCart();
         toast.success(res.data.message || "Order placed successfully!");
+        fetchFoodList(); // the stock went down
       } else {
         failOrder(res.data.message || "Your order could not be submitted. Please try again.");
       }
@@ -556,6 +569,12 @@ const PlaceOrder = () => {
           Complete transfer to any of our official accounts, upload a screenshot of the payment with the payer's name, and submit for fulfillment
         </p>
       </div>
+
+      {stockMessage && (
+        <div className="checkout-form-error" id="co-stock" role="alert">
+          ⚠️ {stockMessage}
+        </div>
+      )}
 
       {/* noValidate: our own checks run and explain what is missing (the browser's checks often stop the button silently on phones) */}
       <form onSubmit={handleSubmitOrder} className="checkout-grid-layout" noValidate>

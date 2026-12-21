@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 import "./FoodItem.css";
 import { StoreContext } from "../../context/StoreContext";
-import { componentsOf, componentInfo } from "../../utils/itemTypes";
+import { componentsOf, componentInfo, isSoldOut } from "../../utils/itemTypes";
 
 const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
   const { url, getImageUrl } = useContext(StoreContext);
@@ -10,7 +10,7 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
   const imageSrc = getImageUrl ? getImageUrl(product.image, url) : (product.image?.startsWith("http") ? product.image : `${url}/images/${product.image}`);
 
   // A sold-out item is shown with a tag but cannot be opened or ordered
-  const soldOut = product.soldOut === true;
+  const soldOut = isSoldOut(product); // marked by the admin, or a gift in the package ran out
   const open = soldOut ? undefined : onCustomize;
 
   return (

@@ -557,3 +557,14 @@
   border-radius: 8px;
   border: 1px solid var(--border);
 }
+
+.cart-stock-warning {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 600;
+}

@@ -11,6 +11,7 @@ const Cart = () => {
     cartDeliveryInfo,
     removeFromCart,
     updateCartQuantity,
+    stockProblem,
     getCartSubtotal,
     getCartDeliveryFee,
     getTotalCartAmount,
@@ -253,6 +254,11 @@ const Cart = () => {
         <div className="cart-summary-column">
           <div className="cart-summary-card aura-glass">
             <h2 className="summary-title">Order Summary</h2>
+
+            {/* A package is sold out, or fewer are left than in the cart */}
+            {stockProblem(cartItems) && (
+              <div className="cart-stock-warning" role="alert">⚠️ {stockProblem(cartItems)}</div>
+            )}
 
             <div className="summary-breakdown-list">
               <div className="summary-row">
