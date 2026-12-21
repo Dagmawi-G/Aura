@@ -17,6 +17,8 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
     <div className={`client-product-card aura-glass ${soldOut ? "is-sold-out" : ""}`}>
       <div className="product-media-wrap" onClick={open}>
         {soldOut && <span className="sold-out-tag">Sold Out</span>}
+        {/* A package (several gifts together), not a single item */}
+        {contents.length > 1 && <span className="package-tag">🎁 Package</span>}
         <img
           src={imageSrc}
           alt={product.name}
@@ -44,7 +46,7 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
             <span className="package-contents-label">🎁 Includes:</span>
             {contents.map((c) => (
               <span key={c.type} className="package-contents-chip">
-                {componentInfo(c.type).icon} {componentInfo(c.type).label}
+                {componentInfo(c).icon} {componentInfo(c).label}
               </span>
             ))}
           </div>

@@ -3254,3 +3254,75 @@
 .cm-styled .gift-fold-thumb {
   background: #ffffff;
 }
+
+/* A choice that has run out: a faded photo with "SOLD OUT" written on it, not clickable */
+.color-swatch.is-out,
+.option-choice-card.is-out {
+  position: relative;
+  cursor: not-allowed;
+}
+.color-swatch.is-out:hover { transform: none; }
+.color-swatch.is-out::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.6);
+}
+.color-swatch.is-out::after,
+.option-choice-out {
+  content: "SOLD OUT";
+  position: absolute;
+  z-index: 1;
+  background: #b91c1c;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* Mugs, mirrors and candles: a red band across the photo */
+.color-swatch.photo-swatch.is-out::after {
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 0;
+}
+/* Candle photos are smaller, so the words go on two lines */
+.color-swatch.photo-swatch.is-out:not(.mug-swatch)::after {
+  white-space: normal;
+  line-height: 1.15;
+}
+/* Colour dots are too small to write on, so the label sits on top of the dot */
+.color-swatch.is-out:not(.photo-swatch)::after {
+  left: 50%;
+  top: -13px;
+  transform: translateX(-50%);
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 8px;
+}
+.color-swatch-row:has(.is-out:not(.photo-swatch)) {
+  padding-top: 14px;
+  gap: 20px;
+}
+/* Chocolates and wines */
+.option-choice-card.is-out > :not(.option-choice-out) { opacity: 0.4; }
+.option-choice-out {
+  top: 32%;
+  left: 0;
+  right: 0;
+  padding: 5px 0;
+  font-size: 0.7rem;
+}
+
+/* 3/10 next to the text box of an added item */
+.gift-text-count {
+  float: right;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}

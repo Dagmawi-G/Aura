@@ -13,12 +13,17 @@ export const COMPONENT_INFO = {
   wineglass: { label: "Wine Glasses", icon: "🍷" }
 };
 
-export const componentInfo = (type) => COMPONENT_INFO[type] || { label: type, icon: "🎁" };
+// Takes a gift, or just its type. Kinds the admin added carry their own name and icon.
+export const componentInfo = (gift) => {
+  const own = gift?.custom;
+  if (own?.label) return { label: own.label, icon: own.icon || "🎁" };
+  return COMPONENT_INFO[typeof gift === "string" ? gift : gift?.type] || { label: "Item", icon: "🎁" };
+};
 
-// Gifts always appear in this order (mug first)
+// Gifts always appear in this order (mug first, kinds added by the admin last)
 const COMPONENT_ORDER = Object.keys(COMPONENT_INFO);
-export const sortComponents = (list) =>
-  [...list].sort((a, b) => COMPONENT_ORDER.indexOf(a.type) - COMPONENT_ORDER.indexOf(b.type));
+const rankOf = (type) => (COMPONENT_ORDER.includes(type) ? COMPONENT_ORDER.indexOf(type) : COMPONENT_ORDER.length);
+export const sortComponents = (list) => [...list].sort((a, b) => rankOf(a.type) - rankOf(b.type));
 
 // The gifts in a package (items saved before packages are a single mug)
 export const componentsOf = (item) =>
@@ -26,11 +31,16 @@ export const componentsOf = (item) =>
 
 // "☕ Mug · 🪞 Mirror · 🍫 Chocolate"
 export const componentsLabel = (item) =>
-  componentsOf(item).map((c) => `${componentInfo(c.type).icon} ${componentInfo(c.type).label}`).join(" · ");
+  componentsOf(item).map((c) => `${componentInfo(c).icon} ${componentInfo(c).label}`).join(" · ");
 
 // Active choices of one gift: mug looks, colours, chocolate types or wines
 export const getComponentOptions = (comp) => {
   const pick = (list) => (list || []).filter((opt) => opt.active !== false);
+  // Kinds the admin added: one by its photo, a colour, or nothing
+  if (comp.custom) {
+    const { choice } = comp.custom;
+    return choice === "none" ? { kind: "", options: [] } : { kind: choice, options: pick(giftChoices(comp)) };
+  }
   if (comp.type === "mug") return { kind: "mug", options: pick(comp.mugOptions) };
   if (comp.type === "mirror") return { kind: "mirror", options: pick(comp.mirrorOptions) };
   if (COLOR_TYPES.includes(comp.type)) return { kind: "color", options: pick(comp.colorOptions) };
@@ -49,7 +59,10 @@ export const mugNameFee = (text, isPackage = false) => (!isPackage && String(tex
 export const cartItemUnitPrice = (item, customText = item?.customText) => {
   if (item?.basePrice == null) return Number(item?.price) || 0;
   const optionExtras = (item.components || []).reduce(
-    (sum, c) => sum + (Number(c.selectedOption?.extraPrice) || 0),
+    (sum, c) =>
+      sum +
+      (Number(c.selectedOption?.extraPrice) || 0) +
+      (c.selectedExtras || []).reduce((s, e) => s + (Number(e.extraPrice) || 0), 0),
     0
   );
   const hasMug = (item.components || []).some((c) => c.type === "mug") || !(item.components || []).length;
@@ -95,24 +108,51 @@ export const describeComponents = (item) => {
         comp.uploadedImage ? "📷 Photo" : "",
         comp.initials ? `🔤 ${formatInitials(comp)}` : "",
         comp.memorableDate ? `💞 ${comp.memorableDate}` : "",
+        comp.type !== "mug" && comp.customText ? `✍️ "${comp.customText}"` : "",
         // The gift heading already says what it is, so a colour or chocolate shows just its name
         comp.selectedOption?.name ? (comp.selectedOption.kind === "wine" ? `🍷 Wine: ${comp.selectedOption.name}` : comp.selectedOption.name) : "",
-        comp.type === "wineglass" && !comp.selectedOption?.name ? "No wine" : ""
+        comp.type === "wineglass" && !comp.selectedOption?.name ? "No wine" : "",
+        ...(comp.selectedExtras || []).map((e) => `➕ ${e.name}`)
       ].filter(Boolean);
-      const info = componentInfo(comp.type);
+      const info = componentInfo(comp);
       if (parts.length === 0 && comps.length === 1) return "";
       return `${info.icon} ${info.label}${parts.length ? ": " + parts.join(" • ") : ""}`;
     })
     .filter(Boolean);
 };
 
-// How many of a package can still be sold: the lowest stock among its gifts (null = no limit).
+// Which list of choices each gift uses, and how many can still be sold (null = no limit).
 // Must match backend/utils/packageStock.js
+const OPTION_FIELD = { mug: "mugOptions", mirror: "mirrorOptions", candle: "candleOptions", chocolate: "chocolateOptions", wineglass: "wineOptions" };
+export const giftChoices = (gift) =>
+  gift[gift.custom ? "customOptions" : COLOR_TYPES.includes(gift.type) ? "colorOptions" : OPTION_FIELD[gift.type]] || [];
+
+// Optional extras of a kind the admin added, e.g. a gift box for a bracelet
+export const extraChoices = (gift) =>
+  gift.custom?.extras ? (gift.extraOptions || []).filter((opt) => opt.active !== false) : [];
+
+// Gifts with nothing to pick have one quantity of their own: the wine glasses, and some added kinds
+export const hasOwnStock = (gift) => gift.type === "wineglass" || gift.custom?.choice === "none";
+
+const giftLeft = (gift) => {
+  const limits = typeof gift.stock === "number" ? [gift.stock] : [];
+  // Wines are an optional extra, so running out of them does not stop the package
+  const choices = hasOwnStock(gift) ? [] : giftChoices(gift).filter((opt) => opt.active !== false);
+  if (choices.length > 0 && choices.every((opt) => typeof opt.stock === "number")) {
+    limits.push(choices.reduce((sum, opt) => sum + Math.max(0, opt.stock), 0));
+  }
+  return limits.length > 0 ? Math.min(...limits) : null;
+};
+
+// How many of a package can still be sold: the lowest of its gifts (null = no limit)
 export const packageStockLeft = (item) => {
   const gifts = componentsOf(item);
-  const limits = gifts.length > 1 ? gifts.map((c) => c.stock).filter((n) => typeof n === "number") : [];
+  const limits = gifts.length > 1 ? gifts.map(giftLeft).filter((n) => n !== null) : [];
   return limits.length > 0 ? Math.max(0, Math.min(...limits)) : null;
 };
+
+// One choice (a mug, a colour...) that has run out
+export const isChoiceOut = (opt) => typeof opt?.stock === "number" && opt.stock <= 0;
 
 // Sold out: marked by the admin, or one of the package's gifts has run out
 export const isSoldOut = (item) => item?.soldOut === true || packageStockLeft(item) === 0;

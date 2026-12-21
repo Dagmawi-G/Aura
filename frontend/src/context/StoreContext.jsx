@@ -1,7 +1,7 @@
 import axios from "axios";
 import { createContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { cartItemUnitPrice, isSoldOut, packageStockLeft } from "../utils/itemTypes";
+import { cartItemUnitPrice, componentsOf, extraChoices, giftChoices, isSoldOut, packageStockLeft } from "../utils/itemTypes";
 
 export const StoreContext = createContext(null);
 
@@ -298,12 +298,34 @@ const StoreContextProvider = (props) => {
 
   // Message when the items need more of a package than is left in stock, or ""
   const stockProblem = (items) => {
-    const needs = new Map();
-    for (const itm of items || []) needs.set(String(itm.foodId), (needs.get(String(itm.foodId)) || 0) + (Number(itm.quantity) || 0));
+    const needs = new Map(); // per package
+    const picks = new Map(); // per choice (Mug 1, a colour...)
+    for (const itm of items || []) {
+      const foodId = String(itm.foodId);
+      const quantity = Number(itm.quantity) || 0;
+      needs.set(foodId, (needs.get(foodId) || 0) + quantity);
+      for (const comp of itm.components || []) {
+        for (const id of [comp.selectedOption?.id, ...(comp.selectedExtras || []).map((e) => e.id)]) {
+          if (id) picks.set(`${foodId}:${comp.type}:${id}`, (picks.get(`${foodId}:${comp.type}:${id}`) || 0) + quantity);
+        }
+      }
+    }
     for (const [foodId, quantity] of needs) {
       const product = food_list.find((f) => String(f._id) === foodId);
       if (!product) continue;
       if (isSoldOut(product)) return `"${product.name}" is sold out. Please remove it from your cart.`;
+      const gifts = componentsOf(product);
+      if (gifts.length > 1) {
+        for (const gift of gifts) {
+          for (const opt of [...giftChoices(gift), ...extraChoices(gift)]) {
+            const needed = picks.get(`${foodId}:${gift.type}:${opt._id}`) || 0;
+            if (typeof opt.stock !== "number" || needed <= opt.stock) continue;
+            return opt.stock <= 0
+              ? `"${opt.name}" in "${product.name}" is sold out. Please remove it and choose another.`
+              : `Only ${opt.stock} of "${opt.name}" in "${product.name}" left. Please lower the quantity.`;
+          }
+        }
+      }
       const left = packageStockLeft(product);
       if (left !== null && quantity > left) return `Only ${left} of "${product.name}" left. Please lower the quantity.`;
     }

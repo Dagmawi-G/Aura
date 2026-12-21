@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import GiftComponentFields from "./GiftComponentFields";
 import OrderPreview from "./OrderPreview";
-import { COLOR_TYPES, componentsOf, componentInfo, getComponentOptions, MUG_NAME_FEE, mugNameFee } from "../../utils/itemTypes";
+import { componentsOf, extraChoices, componentInfo, getComponentOptions, isChoiceOut, MUG_NAME_FEE, mugNameFee } from "../../utils/itemTypes";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -115,8 +115,10 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     setChoices((prev) => {
       let next = prev;
       for (const comp of components) {
-        if (!COLOR_TYPES.includes(comp.type) && !["mug", "mirror", "chocolate", "candle"].includes(comp.type)) continue;
-        const { options } = getComponentOptions(comp);
+        const { kind, options: all } = getComponentOptions(comp);
+        if (kind === "wine") continue; // optional
+        // Choices that ran out are never preselected
+        const options = all.filter((o) => !isChoiceOut(o));
         const current = prev[comp.type]?.selectedOptionId;
         if (options.length === 0 || options.some((o) => String(o._id) === current)) continue;
         const start = options.find((o) => o.isDefault) || options[0];
@@ -133,9 +135,18 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     const opt = options.find((o) => String(o._id) === choices[comp.type]?.selectedOptionId);
     return opt ? { kind, opt } : null;
   };
-  // Chosen options plus the fee for a written name (single mug only; free in a package)
+  // Optional extras the customer added to a gift
+  const chosenExtras = (comp) =>
+    extraChoices(comp).filter((o) => !isChoiceOut(o) && (choices[comp.type]?.extraIds || []).includes(String(o._id)));
+  // Chosen options and extras plus the fee for a written name (single mug only; free in a package)
   const extrasTotal =
-    components.reduce((sum, comp) => sum + (Number(chosenOption(comp)?.opt.extraPrice) || 0), 0) +
+    components.reduce(
+      (sum, comp) =>
+        sum +
+        (Number(chosenOption(comp)?.opt.extraPrice) || 0) +
+        chosenExtras(comp).reduce((s, o) => s + (Number(o.extraPrice) || 0), 0),
+      0
+    ) +
     (hasMug ? mugNameFee(customText, components.length > 1) : 0);
   const [isOutsideAddis, setIsOutsideAddis] = useState(false);
   // Quantity is always 1 per cart item — add another item to the cart for more
@@ -590,7 +601,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   // Message for one gift whose personalisation is incomplete, or ""
   const giftError = (comp) => {
     const c = choices[comp.type] || {};
-    const label = componentInfo(comp.type).label.toLowerCase();
+    const label = componentInfo(comp).label.toLowerCase();
     const hasOptions = getComponentOptions(comp).options.length > 0;
     // The mug and mirror photos are now uploaded by the admin, so customers no longer send one
     // if (comp.type === "mirror" && !c.uploadedImage) return "Please upload the photo for the mirror 📷";
@@ -599,11 +610,10 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     // Wine glass initials and date are optional; only half-filled initials are refused
     if (comp.type === "wineglass" && c.initials && !/^[A-Z]{2}$/.test(c.initials)) return "Please enter both initials (A-Z) for the wine glasses, or leave them empty.";
     // if (comp.type === "wineglass" && !c.memorableDate) return "Please choose your memorable date 💞";
-    if (comp.type === "mug" && hasOptions && !chosenOption(comp)) return "Please choose a mug ☕";
-    if (comp.type === "mirror" && hasOptions && !chosenOption(comp)) return "Please choose a mirror 🪞";
-    if (COLOR_TYPES.includes(comp.type) && hasOptions && !chosenOption(comp)) return `Please choose a colour for the ${label} 🎨`;
-    if (comp.type === "candle" && hasOptions && !chosenOption(comp)) return "Please choose a candle 🕯️";
-    if (comp.type === "chocolate" && hasOptions && !chosenOption(comp)) return "Please choose a chocolate type 🍫";
+    const { kind } = getComponentOptions(comp);
+    if (hasOptions && kind !== "wine" && !chosenOption(comp)) {
+      return kind === "color" ? `Please choose a colour for the ${label} 🎨` : `Please choose your ${label} ${componentInfo(comp).icon}`;
+    }
     return "";
   };
 
@@ -688,8 +698,9 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
         const chosen = chosenOption(comp);
         return {
           type: comp.type,
+          ...(comp.custom ? { custom: { label: comp.custom.label, icon: comp.custom.icon } } : {}),
           uploadedImage: comp.type === "mug" || comp.type === "mirror" ? c.uploadedImage || "" : "",
-          customText: comp.type === "mug" ? customText : "",
+          customText: comp.type === "mug" ? customText : comp.custom?.text ? (c.customText || "").trim() : "",
           initials: ["mirror", "wineglass"].includes(comp.type) ? c.initials || "" : "",
           memorableDate: comp.type === "wineglass" ? c.memorableDate || "" : "",
           selectedOption: chosen
@@ -701,7 +712,17 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                 hex: chosen.opt.hex || "",
                 extraPrice: Number(chosen.opt.extraPrice) || 0
               }
-            : null
+            : null,
+          ...(comp.custom
+            ? {
+                selectedExtras: chosenExtras(comp).map((o) => ({
+                  id: String(o._id),
+                  name: o.name,
+                  image: o.image || "",
+                  extraPrice: Number(o.extraPrice) || 0
+                }))
+              }
+            : {})
         };
       }),
       // Delivery is chosen at checkout now
@@ -757,9 +778,11 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
       comp.type === "mug" && selectedStickers.length
         ? `${selectedStickers.length} sticker${selectedStickers.length > 1 ? "s" : ""}`
         : "",
+      comp.custom?.text && c.customText ? `"${c.customText}"` : "",
       c.initials || "",
       c.memorableDate || "",
-      chosenOption(comp)?.opt?.name || ""
+      chosenOption(comp)?.opt?.name || "",
+      ...chosenExtras(comp).map((o) => o.name)
     ]
       .filter(Boolean)
       .join(" · ");
@@ -992,7 +1015,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
             <img src={getImageUrl(previewOption?.image || product.image, url)} alt={product.name} />
           </button>
           <div className="header-text-block">
-            <span className="cust-hero-kicker">✨ Personalise your gift</span>
+            <span className="cust-hero-kicker">{isPackage ? `🎁 Package · ${components.length} items` : "✨ Personalise your gift"}</span>
             {/* <h2 className="cust-product-title">Customize {product.name}</h2> */}
             <h2 className="cust-product-title">{product.name}</h2>
             <span className="cust-hero-price">
@@ -1106,7 +1129,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
             <div className="step-bar">
               {[...components, { type: "__review" }].map((comp, idx) => {
                 const isReview = comp.type === "__review";
-                const info = isReview ? { icon: "👀", label: "Review" } : componentInfo(comp.type);
+                const info = isReview ? { icon: "👀", label: "Review" } : componentInfo(comp);
                 const done = !isReview && !giftError(comp);
                 return (
                   <button
@@ -1129,7 +1152,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
             {/* One block per gift in the package */}
             {/* Packages: one folding section per gift — tap a gift to open it; "Next" moves on to the following one */}
             {components.map((comp, idx) => {
-              const info = componentInfo(comp.type);
+              const info = componentInfo(comp);
               // Design 1 shows every gift open, one after another (no folding)
               const isGiftOpen = !isPackage || stepperOn || layout === 1 || openGift === comp.type;
               const chosen = chosenOption(comp)?.opt;
@@ -1263,7 +1286,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                             }, 60);
                           }}
                         >
-                          Next: {componentInfo(nextComp.type).icon} {componentInfo(nextComp.type).label} ›
+                          Next: {componentInfo(nextComp).icon} {componentInfo(nextComp).label} ›
                         </button>
                       )}
                     </div>
@@ -1277,7 +1300,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
               <div className="step-review">
                 <h4 className="step-review-title">👀 Review your gift</h4>
                 {components.map((comp, idx) => {
-                  const info = componentInfo(comp.type);
+                  const info = componentInfo(comp);
                   const thumb = chosenOption(comp)?.opt?.image || comp.image || "";
                   const message = giftError(comp);
                   return (

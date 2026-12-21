@@ -476,3 +476,19 @@
   cursor: not-allowed;
   box-shadow: none;
 }
+
+/* "Package" tag on the photo; it moves down when the Sold Out tag is above it */
+.package-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #3d2314;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.client-product-card.is-sold-out .package-tag { top: 42px; }

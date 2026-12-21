@@ -1,7 +1,8 @@
 import React from "react";
 import PhotoUpload from "./PhotoUpload";
 import { getImageUrl } from "../../context/StoreContext";
-import { getComponentOptions, swatchColor, componentInfo } from "../../utils/itemTypes";
+import { getComponentOptions, swatchColor, componentInfo, extraChoices, isChoiceOut } from "../../utils/itemTypes";
+import { cleanGiftText, countText, textRuleHint, textRuleOf } from "../../utils/giftText";
 
 /**
  * Personalisation fields for one gift in a package (everything except the mug's stickers and name).
@@ -16,9 +17,19 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
   const { kind: optionKind, options } = getComponentOptions(comp);
   // Candles and mugs are picked from small photos, colours from colour dots
   // const pickByPhoto = optionKind === "candle" || optionKind === "mug";
-  const pickByPhoto = optionKind === "candle" || optionKind === "mug" || optionKind === "mirror";
+  const pickByPhoto = ["candle", "mug", "mirror", "photo"].includes(optionKind);
   // Mugs and mirrors: one look has nothing to choose, so only its photo shows
-  const isLook = optionKind === "mug" || optionKind === "mirror";
+  const isLook = ["mug", "mirror", "photo"].includes(optionKind);
+  const info = componentInfo(comp);
+  const extras = extraChoices(comp);
+  const extraIds = value.extraIds || [];
+  const toggleExtra = (id) => {
+    const others = comp.custom.extrasMany ? extraIds.filter((x) => x !== id) : [];
+    onChange({ extraIds: extraIds.includes(id) ? others : [...others, id] });
+  };
+  // A name or text, if the admin switched it on for this kind of item
+  const hasText = comp.custom?.text === true;
+  const textRule = textRuleOf(comp.custom);
   const initials = value.initials || "";
   const initialsLength = type === "wineglass" ? 2 : 1;
 
@@ -37,9 +48,9 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
     <>
       {/* Photo of the mug / mirror / wine glasses, uploaded by the admin
           (in a package it is the small photo on the gift's title row instead) */}
-      {!hidePhoto && ["mug", "mirror", "wineglass"].includes(type) && comp.image && !((type === "mug" || type === "mirror") && options.length > 0) && (
+      {!hidePhoto && comp.image && (type === "wineglass" || options.length === 0) && (
         <div className="cust-section-box gift-photo-preview">
-          <img src={getImageUrl(comp.image, url)} alt={componentInfo(type).label} />
+          <img src={getImageUrl(comp.image, url)} alt={componentInfo(comp).label} />
         </div>
       )}
 
@@ -69,7 +80,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
             <label className="cust-section-title">
               🔤{" "}
               {type === "wineglass" && <>Your Two Initials <span className="optional-tag">(Optional)</span></>}
-              {type === "mirror" && <>Initial Letter for the Mirror <span className="optional-tag">(Optional)</span></>}
+              {type === "mirror" && <>Initial Letter for the {info.label} <span className="optional-tag">(Optional)</span></>}
             </label>
             <span className="char-count-badge">{initials.length}/{initialsLength}</span>
           </div>
@@ -91,7 +102,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
           </div>
           <p className="cust-field-hint">
             {type === "wineglass" && "One letter for each of you (A-Z), or leave empty."}
-            {type === "mirror" && "One letter (A-Z) to go on the mirror, or leave empty."}
+            {type === "mirror" && `One letter (A-Z) to go on the ${info.label.toLowerCase()}, or leave empty.`}
           </p>
         </div>
       )}
@@ -118,10 +129,11 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
           <div className="section-title-row">
             <label className="cust-section-title">
               {optionKind === "color" && <>🎨 Choose a Colour</>}
-              {optionKind === "mug" && (options.length > 1 ? <>☕ Choose Your Mug</> : <>☕ Your Mug</>)}
-              {optionKind === "mirror" && (options.length > 1 ? <>🪞 Choose Your Mirror</> : <>🪞 Your Mirror</>)}
-              {optionKind === "candle" && <>🕯️ Choose Your Candle</>}
-              {optionKind === "chocolate" && <>🍫 Choose Your Chocolate</>}
+              {optionKind === "mug" && <>{info.icon} {options.length > 1 ? "Choose Your" : "Your"} {info.label}</>}
+              {optionKind === "mirror" && <>{info.icon} {options.length > 1 ? "Choose Your" : "Your"} {info.label}</>}
+              {optionKind === "photo" && <>{info.icon} {options.length > 1 ? "Choose Your" : "Your"} {info.label}</>}
+              {optionKind === "candle" && <>{info.icon} Choose Your {info.label}</>}
+              {optionKind === "chocolate" && <>{info.icon} Choose Your {info.label}</>}
               {optionKind === "wine" && <>🍷 Add a Bottle of Wine (Optional)</>}
             </label>
           </div>
@@ -136,7 +148,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                   <div className="color-preview">
                     <img src={getImageUrl(shown.image, url)} alt={shown.name} />
                     <span className="color-preview-name">
-                      {selected ? selected.name : pickByPhoto ? `Tap a ${optionKind} to choose` : "Tap a colour to choose"}
+                      {selected ? selected.name : pickByPhoto ? `Tap a ${optionKind === "photo" ? "photo" : info.label.toLowerCase()} to choose` : "Tap a colour to choose"}
                     </span>
                   </div>
                 )}
@@ -149,9 +161,10 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                       <button
                         key={opt._id}
                         type="button"
-                        title={opt.name}
-                        aria-label={opt.name}
-                        className={`color-swatch ${pickByPhoto ? "photo-swatch" : ""} ${isLook ? "mug-swatch" : ""} ${isSelected ? "selected" : ""}`}
+                        title={isChoiceOut(opt) ? `${opt.name} (sold out)` : opt.name}
+                        aria-label={isChoiceOut(opt) ? `${opt.name}, sold out` : opt.name}
+                        disabled={isChoiceOut(opt)}
+                        className={`color-swatch ${pickByPhoto ? "photo-swatch" : ""} ${isLook ? "mug-swatch" : ""} ${isChoiceOut(opt) ? "is-out" : ""} ${isSelected ? "selected" : ""}`}
                         style={
                           pickByPhoto
                             ? opt.image
@@ -161,7 +174,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                         }
                         onClick={() => onChange({ selectedOptionId: String(opt._id) })}
                       >
-                        {pickByPhoto && !opt.image && (optionKind === "mug" ? "☕" : optionKind === "mirror" ? "🪞" : "🕯️")}
+                        {pickByPhoto && !opt.image && (optionKind === "mug" ? "☕" : optionKind === "mirror" ? "🪞" : optionKind === "photo" ? info.icon : "🕯️")}
                       </button>
                     );
                   })}
@@ -193,7 +206,8 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                 <button
                   key={opt._id}
                   type="button"
-                  className={`option-choice-card ${isSelected ? "selected" : ""}`}
+                  className={`option-choice-card ${isChoiceOut(opt) ? "is-out" : ""} ${isSelected ? "selected" : ""}`}
+                  disabled={isChoiceOut(opt)}
                   onClick={() =>
                     onChange({ selectedOptionId: isSelected && optionKind === "wine" ? "" : String(opt._id) })
                   }
@@ -206,7 +220,8 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                     </span>
                   )}
                   <span className="option-choice-name">{opt.name}</span>
-                  {Number(opt.extraPrice) > 0 && (
+                  {isChoiceOut(opt) && <span className="option-choice-out">Sold Out</span>}
+                  {Number(opt.extraPrice) > 0 && !isChoiceOut(opt) && (
                     <span className="option-choice-price">+{opt.extraPrice} {currency}</span>
                   )}
                   {isSelected && <span className="option-choice-check">✓</span>}
@@ -216,6 +231,71 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
           </div>
           )}
         </div>
+      )}
+
+      {/* A name or text, if the admin switched it on */}
+      {hasText && (
+        <div className="cust-section-box">
+          <label className="cust-section-title">
+            ✍️ Name or Text for the {info.label} <span className="optional-tag">(Optional)</span>
+              <span className="gift-text-count">{countText(value.customText)}/{textRule.max}</span>
+          </label>
+          <input
+            type="text"
+            className="form-input"
+            placeholder="e.g. Hana"
+            value={value.customText || ""}
+            onChange={(e) => {
+              // Phone keyboards that build a letter in steps (e.g. Amharic) are left alone until it is done
+              const composing = e.nativeEvent.isComposing;
+              onChange({ customText: composing ? e.target.value : cleanGiftText(e.target.value, textRule) });
+            }}
+            onCompositionEnd={(e) => onChange({ customText: cleanGiftText(e.target.value, textRule) })}
+            onBlur={(e) => onChange({ customText: cleanGiftText(e.target.value, textRule) })}
+          />
+          <p className="cust-field-hint">{textRuleHint(textRule)}</p>
+        </div>
+      )}
+      {/* Optional extras of an item the admin added, e.g. a gift box */}
+      {extras.length > 0 && (
+        <div className="cust-section-box">
+          <label className="cust-section-title">
+            ➕ Add {comp.custom.extrasLabel || "Extras"} <span className="optional-tag">(Optional)</span>
+          </label>
+          {comp.custom.extrasMany && extras.length > 1 && <p className="cust-field-hint">You can add more than one.</p>}
+          <div className="option-choice-grid extras">
+            {extras.map((opt) => {
+              const id = String(opt._id);
+              const isOut = isChoiceOut(opt);
+              const isSelected = extraIds.includes(id) && !isOut;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`option-choice-card ${isOut ? "is-out" : ""} ${isSelected ? "selected" : ""}`}
+                  disabled={isOut}
+                  aria-pressed={isSelected}
+                  onClick={() => toggleExtra(id)}
+                >
+                  {opt.image ? (
+                    <img src={getImageUrl(opt.image, url)} alt={opt.name} className="option-choice-img" />
+                  ) : (
+                    <span className="option-choice-noimg">➕</span>
+                  )}
+                  <span className="option-choice-name">{opt.name}</span>
+                  {isOut && <span className="option-choice-out">Sold Out</span>}
+                  {Number(opt.extraPrice) > 0 && !isOut && (
+                    <span className="option-choice-price">+{opt.extraPrice} {currency}</span>
+                  )}
+                  {isSelected && <span className="option-choice-check">✓</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {comp.custom && !hasText && options.length === 0 && extras.length === 0 && (
+        <p className="cust-field-hint">Included. There is nothing to choose for this one.</p>
       )}
     </>
   );

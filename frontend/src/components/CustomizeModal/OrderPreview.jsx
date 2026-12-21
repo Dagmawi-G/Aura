@@ -14,7 +14,10 @@ import { componentInfo, formatInitials, swatchColor, MUG_NAME_FEE, mugNameFee } 
  *   onConfirm   — add to cart and go to Order & Pay
  */
 const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm }) => {
-  const extras = (item.components || []).filter((c) => Number(c.selectedOption?.extraPrice) > 0);
+  // Everything that adds to the price: chosen options and optional extras
+  const extras = (item.components || [])
+    .flatMap((c) => [c.selectedOption, ...(c.selectedExtras || [])].map((o) => ({ ...o, key: `${c.type}-${o?.id}` })))
+    .filter((o) => Number(o.extraPrice) > 0);
 
   // Drawn over the whole screen (not inside the customise window), so it is never squeezed
   return ReactDOM.createPortal(
@@ -41,7 +44,7 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
           </div>
 
           {(item.components || []).map((comp) => {
-            const info = componentInfo(comp.type);
+            const info = componentInfo(comp);
             const opt = comp.selectedOption;
             const photo = opt?.image || giftPhotos[comp.type] || "";
             const stickers = comp.type === "mug" ? item.selectedStickers || [] : [];
@@ -58,6 +61,11 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
                   </strong>
 
                   {opt?.kind === "mug" && <span>☕ {opt.name}</span>}
+                  {opt?.kind === "photo" && <span>{info.icon} {opt.name}</span>}
+                  {comp.type !== "mug" && comp.customText && <span>✍️ "{comp.customText}"</span>}
+                  {(comp.selectedExtras || []).map((e) => (
+                    <span key={e.id}>➕ {e.name}</span>
+                  ))}
                   {opt?.kind === "mirror" && <span>🪞 {opt.name}</span>}
                   {comp.type === "mug" && (
                     <>
@@ -109,10 +117,10 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
               </div>
             )}
             {extras.map((c) => (
-              <div key={c.type}>
-                <span>+ {c.selectedOption.name}</span>
+              <div key={c.key}>
+                <span>+ {c.name}</span>
                 <span>
-                  {c.selectedOption.extraPrice} {currency}
+                  {c.extraPrice} {currency}
                 </span>
               </div>
             ))}
