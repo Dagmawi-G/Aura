@@ -28,3 +28,14 @@ export const componentsOf = (item) =>
 // "☕ Mug · 🪞 Mirror · 🍫 Chocolate"
 export const componentsLabel = (item) =>
   componentsOf(item).map((c) => `${componentInfo(c.type).icon} ${componentInfo(c.type).label}`).join(" · ");
+
+// How many of a package can still be sold: the lowest stock among its gifts (null = no limit).
+// Must match backend/utils/packageStock.js
+export const packageStockLeft = (item) => {
+  const gifts = componentsOf(item);
+  const limits = gifts.length > 1 ? gifts.map((c) => c.stock).filter((n) => typeof n === "number") : [];
+  return limits.length > 0 ? Math.max(0, Math.min(...limits)) : null;
+};
+
+// Sold out: marked by the admin, or one of the package's gifts has run out
+export const isSoldOut = (item) => item?.soldOut === true || packageStockLeft(item) === 0;

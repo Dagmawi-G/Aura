@@ -451,3 +451,4 @@
     font-size: 0.86rem;
   }
 }
+.status-pill.delivered { background: #15803d; color: #ffffff; border: 1px solid #15803d; }

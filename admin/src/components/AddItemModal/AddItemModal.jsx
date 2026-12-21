@@ -111,6 +111,10 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     setComponents(components.map((c) => (c.type === type ? { ...c, image } : c)));
   };
 
+  const setComponentStock = (type, stock) => {
+    setComponents(components.map((c) => (c.type === type ? { ...c, stock } : c)));
+  };
+
   const setComponentOptions = (type, field, list) => {
     setComponents(components.map((c) => (c.type === type ? { ...c, [field]: list } : c)));
   };
@@ -159,6 +163,9 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
           componentsOf(editItem).map((c) => ({
             type: c.type,
             image: c.image || "",
+            stock: typeof c.stock === "number" ? String(c.stock) : "",
+            // The quantity when the form opened, so the server can tell whether it was changed here
+            stockWas: typeof c.stock === "number" ? String(c.stock) : "",
             mugOptions: c.type === "mug" ? mugLooksOf(c) : [],
             mirrorOptions: c.type === "mirror" ? mirrorLooksOf(c) : [],
             colorOptions: cleanOptions(c.colorOptions),
@@ -352,6 +359,8 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
     }
     const cleanComponents = components.map((comp) => ({
       type: comp.type,
+      stock: comp.stock ?? "",
+      stockWas: comp.stockWas,
       // image: !isSingle && GIFT_PHOTO_TYPES.includes(comp.type) ? comp.image || "" : "",
       // A package mirror's photo is its first mirror (shown on the gift's title row)
       image:
@@ -571,6 +580,31 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
               })}
             </div>
           </div>
+
+          {/* Packages: how many of each item are left. When one reaches 0 the package is sold out */}
+          {!isSingle && components.length > 1 && (
+            <div className="form-group package-stock">
+              <label className="form-label">Quantity in Stock <span className="label-opt">(Optional)</span></label>
+              <p className="label-subtext">When one item runs out, the package shows Sold Out. Leave empty for no limit.</p>
+              <div className="package-stock-grid">
+                {components.map((comp) => (
+                  <label key={comp.type} className="package-stock-field">
+                    <span>{componentInfo(comp.type).icon} {componentInfo(comp.type).label}</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      step="1"
+                      className="form-input"
+                      placeholder="No limit"
+                      value={comp.stock ?? ""}
+                      onChange={(e) => setComponentStock(comp.type, e.target.value.replace(/[^\d]/g, ""))}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
 
           {components.map((comp) => {
             const info = componentInfo(comp.type);

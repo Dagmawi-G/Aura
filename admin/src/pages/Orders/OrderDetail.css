@@ -1167,3 +1167,5 @@
 .verify-grid-item.payer-name-item .v-val {
   font-size: 1.05rem;
 }
+
+.status-btn.active.delivered { border-color: #15803d; color: #ffffff; background: #15803d; }

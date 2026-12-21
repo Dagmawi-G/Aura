@@ -68,6 +68,7 @@ const Analytics = ({ url }) => {
   // Valid orders (excluding cancelled for revenue calculations)
   const nonCancelledOrders = filteredOrders.filter((o) => o.status !== "Cancelled");
   const completedOrders = filteredOrders.filter((o) => o.status === "Completed");
+  const deliveredOrders = filteredOrders.filter((o) => o.status === "Delivered");
   const pendingVerificationOrders = filteredOrders.filter(
     (o) => o.status === "Ordered" || o.status === "Pending Verification"
   );
@@ -83,9 +84,14 @@ const Analytics = ({ url }) => {
     return acc + itemsCount;
   }, 0);
 
+  const deliveredSoldItems = deliveredOrders.reduce(
+    (acc, order) => acc + (order.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 1), 0),
+    0
+  );
+
   // 2. Total Orders
   const totalOrders = filteredOrders.length;
-  const activeOrdersCount = nonCancelledOrders.filter((o) => o.status !== "Completed").length;
+  const activeOrdersCount = nonCancelledOrders.filter((o) => o.status !== "Completed" && o.status !== "Delivered").length;
 
   // 3. Total Revenue & Balance Breakdown
   const totalRevenue = nonCancelledOrders.reduce((sum, o) => sum + (Number(o.totalAmount || o.amount) || 0), 0);
@@ -207,17 +213,20 @@ const Analytics = ({ url }) => {
     .sort((a, b) => b.count - a.count)
     .slice(0, 6);
 
-  // 10. Order Status Distribution (Official 4 statuses: Ordered, Payment Verified, Completed, Cancelled)
+  // 10. Order Status Distribution (Ordered, Payment Verified, Completed, Delivered, Cancelled)
   const statusCounts = {
     "Ordered": 0,
     "Payment Verified": 0,
     "Completed": 0,
+    "Delivered": 0,
     "Cancelled": 0
   };
 
   filteredOrders.forEach((order) => {
     if (order.status === "Completed") {
       statusCounts["Completed"] += 1;
+    } else if (order.status === "Delivered") {
+      statusCounts["Delivered"] += 1;
     } else if (order.status === "Cancelled") {
       statusCounts["Cancelled"] += 1;
     } else if (order.status === "Payment Verified") {
@@ -300,9 +309,11 @@ const Analytics = ({ url }) => {
                 <span className="card-unit">Units</span>
               </div>
               <div className="card-sub-info">
-                <span>✓ <strong>{completedSoldItems}</strong> Delivered</span>
+                <span>🚚 <strong>{deliveredSoldItems}</strong> Delivered</span>
                 <span className="bullet-sep">•</span>
-                <span>⏳ <strong>{totalSoldItems - completedSoldItems}</strong> In Production</span>
+                <span>✅ <strong>{completedSoldItems}</strong> Completed</span>
+                <span className="bullet-sep">•</span>
+                <span>⏳ <strong>{totalSoldItems - completedSoldItems - deliveredSoldItems}</strong> In Production</span>
               </div>
             </div>
 
@@ -320,6 +331,8 @@ const Analytics = ({ url }) => {
                 <span>🔥 <strong>{activeOrdersCount}</strong> Active / Live</span>
                 <span className="bullet-sep">•</span>
                 <span>✅ <strong>{completedOrders.length}</strong> Completed</span>
+                <span className="bullet-sep">•</span>
+                <span>🚚 <strong>{deliveredOrders.length}</strong> Delivered</span>
               </div>
             </div>
 
@@ -428,6 +441,7 @@ const Analytics = ({ url }) => {
                   { key: "Ordered", label: "Ordered", color: "#f59e0b", icon: "🛍️" },
                   { key: "Payment Verified", label: "Payment Verified", color: "#10b981", icon: "💳" },
                   { key: "Completed", label: "Completed Orders", color: "#047857", icon: "✅" },
+                  { key: "Delivered", label: "Delivered Orders", color: "#1d4ed8", icon: "🚚" },
                   { key: "Cancelled", label: "Cancelled Orders", color: "#ef4444", icon: "❌" }
                 ].map((st) => {
                   const count = statusCounts[st.key] || 0;

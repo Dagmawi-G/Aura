@@ -4,7 +4,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import AddItemModal from "../../components/AddItemModal/AddItemModal";
 import { getImageUrl } from "../../assets/assets";
-import { componentsLabel } from "../../assets/itemTypes";
+import { componentsLabel, componentsOf, componentInfo, isSoldOut } from "../../assets/itemTypes";
 
 const List = ({ url }) => {
   const [list, setList] = useState([]);
@@ -147,6 +147,31 @@ const List = ({ url }) => {
   useEffect(() => {
     fetchList();
   }, []);
+
+  // Orders use up package stock while this page is open, so the quantities refresh every 10 seconds and
+  // when the admin comes back to the tab. Only the package contents are updated: positions and an open
+  // edit form are left alone.
+  const refreshStock = async () => {
+    if (document.hidden) return;
+    try {
+      const res = await axios.get(`${url}/api/food/list`);
+      if (!res.data.success) return;
+      const fresh = new Map(res.data.data.map((item) => [item._id, item.components]));
+      setList((prev) => prev.map((item) => (fresh.has(item._id) ? { ...item, components: fresh.get(item._id) } : item)));
+    } catch (e) {
+      // offline for a moment; the next refresh tries again
+    }
+  };
+
+  useEffect(() => {
+    const interval = setInterval(refreshStock, 10000);
+    window.addEventListener("focus", refreshStock);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", refreshStock);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url]);
 
   const filteredItems = list.filter((item) => {
     return item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -342,10 +367,10 @@ const List = ({ url }) => {
                 <div key={item._id} className={`product-card aura-card ${item.hidden ? "is-hidden-item" : ""}`}>
                   <div className="product-card-media">
                     {/* What customers see: hidden, or a Sold Out tag */}
-                    {(item.hidden || item.soldOut) && (
+                    {(item.hidden || isSoldOut(item)) && (
                       <div className="product-status-tags">
                         {item.hidden && <span className="product-status-tag hidden-tag">🙈 Hidden</span>}
-                        {item.soldOut && <span className="product-status-tag soldout-tag">Sold Out</span>}
+                        {isSoldOut(item) && <span className="product-status-tag soldout-tag">Sold Out</span>}
                       </div>
                     )}
                     <span className="product-rank-badge" title={`Catalog Position #${actualIndex + 1}`}>
@@ -369,6 +394,19 @@ const List = ({ url }) => {
                       </span>
                     </div>
                     <span className="product-type-badge">{componentsLabel(item)}</span>
+
+                    {/* Quantity left of each gift in a package */}
+                    {componentsOf(item).length > 1 && componentsOf(item).some((c) => typeof c.stock === "number") && (
+                      <div className="package-stock-row">
+                        {componentsOf(item)
+                          .filter((c) => typeof c.stock === "number")
+                          .map((c) => (
+                            <span key={c.type} className={`package-stock-chip ${c.stock <= 0 ? "is-out" : ""}`}>
+                              {componentInfo(c.type).icon} {componentInfo(c.type).label}: {c.stock}
+                            </span>
+                          ))}
+                      </div>
+                    )}
 
                     {item.description ? (
                       <p className="product-desc">{item.description}</p>
@@ -434,6 +472,12 @@ const List = ({ url }) => {
                       >
                         {item.hidden ? "👁 Show" : "🙈 Hide"}
                       </button>
+                      {/* Sold out because a gift ran out: it comes back by adding stock */}
+                      {!item.soldOut && isSoldOut(item) ? (
+                        <button type="button" className="btn-status-toggle" onClick={() => handleOpenEdit(item)}>
+                          📦 Add Stock
+                        </button>
+                      ) : (
                       <button
                         type="button"
                         className={`btn-status-toggle soldout ${item.soldOut ? "on" : ""}`}
@@ -442,6 +486,7 @@ const List = ({ url }) => {
                       >
                         {item.soldOut ? "✅ Back in Stock" : "🚫 Sold Out"}
                       </button>
+                      )}
                     </div>
 
                     <div className="product-card-actions">

@@ -805,3 +805,5 @@
   .primary-metrics-grid,
   .secondary-metrics-grid { grid-template-columns: 1fr; }
 }
+
+.status-pill-mini.delivered { background: #15803d; color: #ffffff; border: 1px solid #15803d; }

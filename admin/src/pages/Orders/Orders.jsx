@@ -100,17 +100,19 @@ const Orders = ({ url }) => {
       case "Ordered": return "pending";
       case "Payment Verified": return "verified";
       case "Completed": return "completed";
+      case "Delivered": return "delivered";
       case "Cancelled": return "cancelled";
       default: return "pending";
     }
   };
 
-  // Filter categories: Live Orders (not completed or cancelled), Urgent Orders, Normal Orders, Completed Orders, Cancelled Orders
+  // Filter categories: Live Orders (not completed, delivered or cancelled), Urgent Orders, Normal Orders, Completed Orders, Delivered Orders, Cancelled Orders
   const filterTabs = [
     { key: "Live", label: "Live Orders" },
     { key: "Urgent", label: "⚡ Urgent Orders", isUrgentTab: true },
     { key: "Normal", label: "Normal Orders" },
     { key: "Completed", label: "Completed Orders" },
+    { key: "Delivered", label: "Delivered Orders" },
     { key: "Cancelled", label: "Cancelled Orders" }
   ];
 
@@ -118,19 +120,22 @@ const Orders = ({ url }) => {
   // 1. Urgent (active)
   // 2. Normal (active)
   // 3. Completed
-  // 4. Cancelled
+  // 4. Delivered
+  // 5. Cancelled
   const getOrderRank = (order) => {
-    if (order.status === "Cancelled") return 4;
+    if (order.status === "Cancelled") return 5;
+    if (order.status === "Delivered") return 4;
     if (order.status === "Completed") return 3;
     if (order.isUrgent) return 1;
     return 2;
   };
 
-  const isLive = (o) => o.status !== "Completed" && o.status !== "Cancelled";
+  const isLive = (o) => !["Completed", "Delivered", "Cancelled"].includes(o.status);
   const liveOrdersCount = orders.filter(isLive).length;
-  const urgentOrdersCount = orders.filter((o) => o.isUrgent && o.status !== "Completed" && o.status !== "Cancelled").length;
-  const normalOrdersCount = orders.filter((o) => !o.isUrgent && o.status !== "Completed" && o.status !== "Cancelled").length;
+  const urgentOrdersCount = orders.filter((o) => o.isUrgent && isLive(o)).length;
+  const normalOrdersCount = orders.filter((o) => !o.isUrgent && isLive(o)).length;
   const completedOrdersCount = orders.filter((o) => o.status === "Completed").length;
+  const deliveredOrdersCount = orders.filter((o) => o.status === "Delivered").length;
   const cancelledOrdersCount = orders.filter((o) => o.status === "Cancelled").length;
 
   const getTabCount = (key) => {
@@ -139,6 +144,7 @@ const Orders = ({ url }) => {
       case "Urgent": return urgentOrdersCount;
       case "Normal": return normalOrdersCount;
       case "Completed": return completedOrdersCount;
+      case "Delivered": return deliveredOrdersCount;
       case "Cancelled": return cancelledOrdersCount;
       default: return 0;
     }
@@ -147,14 +153,15 @@ const Orders = ({ url }) => {
   const filteredOrders = orders
     .filter((order) => {
       if (statusFilter === "Live") return isLive(order);
-      if (statusFilter === "Urgent") return order.isUrgent === true && order.status !== "Completed" && order.status !== "Cancelled";
-      if (statusFilter === "Normal") return !order.isUrgent && order.status !== "Completed" && order.status !== "Cancelled";
+      if (statusFilter === "Urgent") return order.isUrgent === true && isLive(order);
+      if (statusFilter === "Normal") return !order.isUrgent && isLive(order);
       if (statusFilter === "Completed") return order.status === "Completed";
+      if (statusFilter === "Delivered") return order.status === "Delivered";
       if (statusFilter === "Cancelled") return order.status === "Cancelled";
       return true;
     })
     .sort((a, b) => {
-      // Order sequence: Urgent, Normal, Completed, Cancelled
+      // Order sequence: Urgent, Normal, Completed, Delivered, Cancelled
       const rankA = getOrderRank(a);
       const rankB = getOrderRank(b);
       if (rankA !== rankB) return rankA - rankB;
@@ -218,7 +225,8 @@ const Orders = ({ url }) => {
         <div className="orders-list">
           {filteredOrders.map((order) => {
             const countdown = getDeliveryCountdown(order.deliveryDate, order.isUrgent);
-            const isCompleted = order.status === "Completed";
+            // Delivered orders look like completed ones (green card, no countdown)
+            const isCompleted = order.status === "Completed" || order.status === "Delivered";
             const isCancelled = order.status === "Cancelled";
             const showUrgent = !isCompleted && !isCancelled && order.isUrgent;
 
@@ -256,9 +264,9 @@ const Orders = ({ url }) => {
                     <span className="compact-label">Due Date</span>
                     {isCompleted ? (
                       <span className="compact-value due-text">
-                        📅 {order.deliveryDate || "Completed"}
+                        📅 {order.deliveryDate || order.status}
                         <span className="compact-due-pill completed">
-                          ✓ Completed
+                          ✓ {order.status}
                         </span>
                       </span>
                     ) : isCancelled ? (

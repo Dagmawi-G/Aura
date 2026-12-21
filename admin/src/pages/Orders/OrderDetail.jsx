@@ -73,6 +73,7 @@ const getAvailableStatuses = () => {
     "Ordered",
     "Payment Verified",
     "Completed",
+    "Delivered",
     "Cancelled",
   ];
 };
@@ -87,6 +88,7 @@ const getStatusClass = (status) => {
     case "Ordered": return "pending";
     case "Payment Verified": return "verified";
     case "Completed": return "completed";
+    case "Delivered": return "delivered";
     case "Cancelled": return "cancelled";
     default: return "pending";
   }
@@ -165,7 +167,7 @@ const OrderDetail = ({ url }) => {
         toast.error(res.data.message || "Failed to update status");
       }
     } catch (e) {
-      toast.error("Error updating order status");
+      toast.error(e.response?.data?.message || "Error updating order status");
     } finally {
       setUpdatingStatus(false);
     }
@@ -556,7 +558,7 @@ const OrderDetail = ({ url }) => {
                 >
                   ✅ Confirm payment
                 </button>
-              ) : normalizeStatus(order.status) === "Payment Verified" || normalizeStatus(order.status) === "Completed" ? (
+              ) : ["Payment Verified", "Completed", "Delivered"].includes(normalizeStatus(order.status)) ? (
                 <div
                   style={{
                     padding: "0.55rem 0.85rem",

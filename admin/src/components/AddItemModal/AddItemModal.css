@@ -734,3 +734,17 @@ textarea.form-input {
   color: var(--text-muted);
   line-height: 1.35;
 }
+
+/* Quantity of each item in a package */
+.package-stock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.6rem;
+}
+.package-stock-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}

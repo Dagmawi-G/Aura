@@ -874,3 +874,16 @@
 .btn-status-toggle.soldout.on {
   background: #15803d;
 }
+
+/* Quantity left of each gift in a package */
+.package-stock-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 0.35rem 0; }
+.package-stock-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.package-stock-chip.is-out { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
