@@ -19,6 +19,7 @@ const optionSchema = new mongoose.Schema({
 const componentSchema = new mongoose.Schema({
   type: { type: String, enum: COMPONENT_TYPES, required: true },
   image: { type: String, default: "" }, // photo of this gift set by the admin (mug, mirror, wine glasses)
+  stock: { type: Number, default: null, min: 0 }, // how many of this gift are left for the package (null = no limit)
   mugOptions: [optionSchema],       // mug looks (each with its own photo)
   mirrorOptions: [optionSchema],    // mirror looks (each with its own photo); customers pick one
   colorOptions: [optionSchema],     // keychain, scrunchy, mini bag, hair pin

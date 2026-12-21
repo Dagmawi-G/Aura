@@ -1,3 +1,4 @@
+import { isOutOfStock, releasePackageStock, reservePackageStock } from "../utils/packageStock.js";
 import mongoose from "mongoose";
 import orderModel from "../models/orderModel.js";
 import stickerModel from "../models/stickerModel.js";
@@ -233,7 +234,7 @@ const buildPricedItems = async (rawItems) => {
     if (product.hidden) {
       return { error: `"${product.name}" is no longer available. Please remove it from your cart.` };
     }
-    if (product.soldOut) {
+    if (product.soldOut || isOutOfStock(product)) {
       return { error: `"${product.name}" is sold out. Please remove it from your cart.` };
     }
     const quantity = Number(itm.quantity);
@@ -461,6 +462,13 @@ const submitGuestOrder = async (req, res) => {
       return rejectOrder(req, res, `${reservation.message} Please update your cart.`);
     }
 
+    // Packages: take one of each limited gift
+    const packageReservation = await reservePackageStock(items);
+    if (!packageReservation.ok) {
+      await releaseStickerStock(stickerNeeds);
+      return rejectOrder(req, res, `${packageReservation.message} Please update your cart.`);
+    }
+
     let newOrder;
     try {
 
@@ -504,6 +512,7 @@ const submitGuestOrder = async (req, res) => {
         isUrgent: isUrgent,
         urgentFee: urgentFee,
         items: items,
+        packageStock: packageReservation.taken,
         subtotal: subtotal,
         totalAmount: totalAmount,
         prepaymentAmount: prepaymentAmount,
@@ -520,8 +529,9 @@ const submitGuestOrder = async (req, res) => {
 
       await newOrder.save();
     } catch (saveError) {
-      // The order was not stored, so give the stickers back
+      // The order was not stored, so give the stickers and package stock back
       await releaseStickerStock(stickerNeeds).catch(() => {});
+      await releasePackageStock(packageReservation.taken).catch(() => {});
       throw saveError;
     }
 
@@ -560,6 +570,7 @@ const submitGuestOrder = async (req, res) => {
       // The payment does not cover this order, so the order is not kept
       await orderModel.deleteOne({ _id: newOrder._id });
       await releaseStickerStock(stickerNeeds).catch(() => {});
+      await releasePackageStock(packageReservation.taken).catch(() => {});
       return res.status(400).json({
         success: false,
         paymentStatus: "rejected",
@@ -624,7 +635,7 @@ const listOrders = async (req, res) => {
 };
 
 // Update order status
-const ALLOWED_STATUSES = ["Ordered", "Payment Verified", "Completed", "Cancelled"];
+const ALLOWED_STATUSES = ["Ordered", "Payment Verified", "Completed", "Delivered", "Cancelled"];
 
 const updateStatus = async (req, res) => {
   try {
@@ -632,7 +643,7 @@ const updateStatus = async (req, res) => {
     if (!ALLOWED_STATUSES.includes(status)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid status. Allowed statuses: Ordered, Payment Verified, Completed, Cancelled"
+        message: "Invalid status. Allowed statuses: Ordered, Payment Verified, Completed, Delivered, Cancelled"
       });
     }
     if (!mongoose.Types.ObjectId.isValid(orderId)) {
@@ -649,14 +660,17 @@ const updateStatus = async (req, res) => {
     let updatedOrder;
 
     if (!wasCancelled && willBeCancelled) {
-      // Cancelling returns the order's stickers to stock. The status filter makes sure
+      // Cancelling returns the order's stickers and package gifts to stock. The status filter makes sure
       // a repeated request cannot return them twice.
       updatedOrder = await orderModel.findOneAndUpdate(
         { _id: orderId, status: { $ne: "Cancelled" } },
         { status },
         { new: true }
       );
-      if (updatedOrder) await releaseStickerStock(stickerNeeds);
+      if (updatedOrder) {
+        await releaseStickerStock(stickerNeeds);
+        await releasePackageStock(updatedOrder.packageStock);
+      }
     } else if (wasCancelled && !willBeCancelled) {
       // Re-opening a cancelled order needs its stickers again
       const reservation = await reserveStickerStock(stickerNeeds, { skipDeleted: true });
@@ -666,12 +680,23 @@ const updateStatus = async (req, res) => {
           message: `Cannot re-open this order. ${reservation.message}`
         });
       }
+      const packageReservation = await reservePackageStock(order.items);
+      if (!packageReservation.ok) {
+        await releaseStickerStock(reservation.taken);
+        return res.status(409).json({
+          success: false,
+          message: `Cannot re-open this order. ${packageReservation.message}`
+        });
+      }
       updatedOrder = await orderModel.findOneAndUpdate(
         { _id: orderId, status: "Cancelled" },
-        { status },
+        { status, packageStock: packageReservation.taken },
         { new: true }
       );
-      if (!updatedOrder) await releaseStickerStock(reservation.taken);
+      if (!updatedOrder) {
+        await releaseStickerStock(reservation.taken);
+        await releasePackageStock(packageReservation.taken);
+      }
     } else {
       updatedOrder = await orderModel.findByIdAndUpdate(orderId, { status }, { new: true });
     }

@@ -1,6 +1,7 @@
 import foodModel, { COMPONENT_TYPES, sortComponents } from "../models/foodModel.js";
 import fs from "fs";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary.js";
+import { resolveStock } from "../utils/packageStock.js";
 
 const OPTION_FIELDS = ["mugOptions", "mirrorOptions", "colorOptions", "candleOptions", "chocolateOptions", "wineOptions"];
 
@@ -50,6 +51,8 @@ const parseComponents = (raw) => {
     seen.add(type);
     components.push({
       type,
+      stock: comp.stock,       // settled by resolveStock before saving
+      stockWas: comp.stockWas,
       image: ["mug", "mirror", "wineglass"].includes(type) && typeof comp.image === "string" ? comp.image : "",
       mugOptions: parseOptions(comp.mugOptions),
       mirrorOptions: type === "mirror" ? parseOptions(comp.mirrorOptions) : [],
@@ -92,7 +95,7 @@ const addFood = async (req, res) => {
       prepayment: parsePrepayment(req.body.prepayment),
       category: req.body.category || "General",
       image: uploadedImage || req.file.filename,
-      components: parseComponents(req.body.components) || [],
+      components: resolveStock(parseComponents(req.body.components) || []),
       stickers: stickers
     });
 
@@ -147,12 +150,17 @@ const updateFood = async (req, res) => {
     // Replace the package contents if sent, and clean up photos of options that were removed
     const oldOptionImages = optionImages(food);
     const components = req.body.components !== undefined ? parseComponents(req.body.components) : null;
-    if (components) food.components = components;
+    if (components) food.components = resolveStock(components, food.components);
     const keptImages = new Set(optionImages(food));
     for (const img of oldOptionImages) {
       if (!keptImages.has(img)) await deleteFromCloudinary(img);
     }
 
+    // Orders may have used stock while the photos were being handled, so settle the quantities last
+    if (components) {
+      const fresh = await foodModel.findById(id).select("components");
+      food.components = resolveStock(components, fresh?.components);
+    }
     await food.save();
     res.json({ success: true, message: "Item updated successfully", data: food });
   } catch (error) {

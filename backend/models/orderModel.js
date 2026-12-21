@@ -84,11 +84,14 @@ const orderSchema = new mongoose.Schema({
       "Ordered",
       "Payment Verified", 
       "Completed", 
+      "Delivered", 
       "Cancelled",
       "Pending Verification" 
     ], 
     default: "Ordered" 
   },
+  // Package stock this order took, so cancelling gives back exactly that
+  packageStock: [{ _id: false, foodId: String, quantity: Number, types: [String] }],
   notes: { type: String, default: "" },
   deliveryDate: { type: String, default: "" }, // Preferred / needed by date (YYYY-MM-DD)
   date: { type: Date, default: Date.now }
