@@ -3233,3 +3233,24 @@
   font-size: 0.8rem;
   font-weight: 500;
 }
+
+/* Each item sits in the same box as in the admin's item form ("Mugs to choose from"):
+   light beige with a thin brown border, on a white window */
+.customize-modal-card.cm-styled .customize-modal-body {
+  background: #ffffff;
+}
+.cm-styled .gift-component-block.gift-fold,
+.cm-styled .gift-single-card {
+  background: #f5ece4;
+  border: 1px solid #c9b7a4;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.cm-styled .gift-scroll-card .gift-fold-header {
+  border-bottom-color: #c9b7a4;
+}
+/* Typing boxes stay white, so they stand out on the beige */
+.cm-styled .cust-form-sections .form-input,
+.cm-styled .gift-fold-thumb {
+  background: #ffffff;
+}

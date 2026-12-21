@@ -1146,7 +1146,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
                   data-gift={comp.type}
                   className={
                     !isPackage
-                      ? ""
+                      ? "gift-single-card"
                       : layout === 1
                       ? "gift-component-block gift-fold gift-scroll-card"
                       : `gift-component-block gift-fold ${isGiftOpen ? "open" : ""}`
