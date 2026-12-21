@@ -32,7 +32,8 @@ const orderSchema = new mongoose.Schema({
     // What the customer chose for each gift in the package
     components: [{
       _id: false,
-      type: { type: String },                       // mug, mirror, keychain, ...
+      type: { type: String },                       // mug, mirror, keychain, ... or "x_<id>" for a kind the admin added
+      custom: { label: String, icon: String },      // its name then, so the order still shows it if it is deleted
       uploadedImage: { type: String, default: "" }, // customer photo to print (mug, mirror)
       customText: { type: String, default: "" },   // mug written name
       initials: { type: String, default: "" },      // mirror: 1 letter, wine glass: 2 letters
@@ -44,7 +45,15 @@ const orderSchema = new mongoose.Schema({
         image: { type: String, default: "" },
         hex: { type: String, default: "" },
         extraPrice: { type: Number, default: 0 }
-      }
+      },
+      // Optional extras added to it
+      selectedExtras: [{
+        _id: false,
+        id: { type: String, default: "" },
+        name: { type: String, default: "" },
+        image: { type: String, default: "" },
+        extraPrice: { type: Number, default: 0 }
+      }]
     }],
     // The mug's written name and stickers are also kept here (sticker stock, older orders, analytics)
     image: { type: String, default: "" },
@@ -91,7 +100,13 @@ const orderSchema = new mongoose.Schema({
     default: "Ordered" 
   },
   // Package stock this order took, so cancelling gives back exactly that
-  packageStock: [{ _id: false, foodId: String, quantity: Number, types: [String] }],
+  packageStock: [{
+    _id: false,
+    foodId: String,
+    quantity: Number,
+    types: [String],                                                     // gifts with one quantity
+    options: [{ _id: false, type: { type: String }, id: String, quantity: Number, extra: Boolean }] // the choices and extras picked
+  }],
   notes: { type: String, default: "" },
   deliveryDate: { type: String, default: "" }, // Preferred / needed by date (YYYY-MM-DD)
   date: { type: Date, default: Date.now }

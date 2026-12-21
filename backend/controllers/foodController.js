@@ -2,8 +2,9 @@ import foodModel, { COMPONENT_TYPES, sortComponents } from "../models/foodModel.
 import fs from "fs";
 import { uploadToCloudinary, deleteFromCloudinary } from "../config/cloudinary.js";
 import { resolveStock } from "../utils/packageStock.js";
+import { kindsForSaving } from "./giftKindController.js";
 
-const OPTION_FIELDS = ["mugOptions", "mirrorOptions", "colorOptions", "candleOptions", "chocolateOptions", "wineOptions"];
+const OPTION_FIELDS = ["mugOptions", "mirrorOptions", "colorOptions", "candleOptions", "chocolateOptions", "wineOptions", "customOptions", "extraOptions"];
 
 // Options arrive as JSON from the admin form; keep only well-formed entries
 const parseOptions = (raw) => {
@@ -22,6 +23,8 @@ const parseOptions = (raw) => {
       name: String(opt?.name || "").trim().slice(0, 60),
       image: typeof opt?.image === "string" ? opt.image : "",
       extraPrice: Math.max(0, Number(opt?.extraPrice) || 0),
+      stock: opt?.stock,       // settled by resolveStock before saving
+      stockWas: opt?.stockWas,
       hex: /^#[0-9a-fA-F]{6}$/.test(opt?.hex || "") ? opt.hex.toLowerCase() : "",
       active: opt?.active !== false && opt?.active !== "false",
       isDefault: opt?.isDefault === true || opt?.isDefault === "true"
@@ -33,7 +36,8 @@ const parseOptions = (raw) => {
 };
 
 // Package contents from the admin form: known gift types, each once, with their option lists
-const parseComponents = (raw) => {
+// (kinds: from kindsForSaving)
+const parseComponents = (raw, kinds) => {
   let list = raw;
   if (typeof raw === "string") {
     try {
@@ -47,19 +51,23 @@ const parseComponents = (raw) => {
   const components = [];
   for (const comp of list) {
     const type = comp?.type;
-    if (!COMPONENT_TYPES.includes(type) || seen.has(type)) continue;
+    const custom = kinds.custom.get(type);
+    if ((!COMPONENT_TYPES.includes(type) && !custom) || kinds.removed.has(type) || seen.has(type)) continue;
     seen.add(type);
     components.push({
       type,
       stock: comp.stock,       // settled by resolveStock before saving
       stockWas: comp.stockWas,
-      image: ["mug", "mirror", "wineglass"].includes(type) && typeof comp.image === "string" ? comp.image : "",
+      ...(custom ? { custom } : {}),
+      image: typeof comp.image === "string" ? comp.image : "",
       mugOptions: parseOptions(comp.mugOptions),
       mirrorOptions: type === "mirror" ? parseOptions(comp.mirrorOptions) : [],
       colorOptions: parseOptions(comp.colorOptions),
       candleOptions: parseOptions(comp.candleOptions),
       chocolateOptions: parseOptions(comp.chocolateOptions),
-      wineOptions: parseOptions(comp.wineOptions)
+      wineOptions: parseOptions(comp.wineOptions),
+      customOptions: custom && custom.choice !== "none" ? parseOptions(comp.customOptions) : [],
+      extraOptions: custom ? parseOptions(comp.extraOptions) : []
     });
   }
   return sortComponents(components);
@@ -95,7 +103,7 @@ const addFood = async (req, res) => {
       prepayment: parsePrepayment(req.body.prepayment),
       category: req.body.category || "General",
       image: uploadedImage || req.file.filename,
-      components: resolveStock(parseComponents(req.body.components) || []),
+      components: resolveStock(parseComponents(req.body.components, await kindsForSaving()) || []),
       stickers: stickers
     });
 
@@ -149,7 +157,7 @@ const updateFood = async (req, res) => {
 
     // Replace the package contents if sent, and clean up photos of options that were removed
     const oldOptionImages = optionImages(food);
-    const components = req.body.components !== undefined ? parseComponents(req.body.components) : null;
+    const components = req.body.components !== undefined ? parseComponents(req.body.components, await kindsForSaving(food.components)) : null;
     if (components) food.components = resolveStock(components, food.components);
     const keptImages = new Set(optionImages(food));
     for (const img of oldOptionImages) {

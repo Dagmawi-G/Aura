@@ -2,11 +2,12 @@ import { isOutOfStock, releasePackageStock, reservePackageStock } from "../utils
 import mongoose from "mongoose";
 import orderModel from "../models/orderModel.js";
 import stickerModel from "../models/stickerModel.js";
-import foodModel, { COLOR_TYPES, componentsOf } from "../models/foodModel.js";
+import foodModel, { COLOR_TYPES, componentsOf, isCustomType } from "../models/foodModel.js";
 import settingModel from "../models/settingModel.js";
 import { notifyAdminsOfOrder, getVapidPublicKey, savePushSubscription } from "../services/pushService.js";
 import { verifyOrderPayment, verifierProviderFor } from "../config/paymentVerifier.js";
 import { isOwnCustomerDesign, isOwnPaymentProof, hashPaymentProof } from "./uploadController.js";
+import { textProblem, textRuleOf } from "../utils/giftText.js";
 import { checkFulfillmentDate, isValidDateString } from "../utils/schedule.js";
 
 // Orders are only accepted while the database is reachable, so a paid order can never be lost in memory
@@ -84,7 +85,13 @@ const COMPONENT_LABELS = {
 };
 
 // Which option list each gift type picks from
-const optionKindFor = (type) => {
+const optionKindFor = ({ type, custom }) => {
+  // Kinds the admin added: one by its photo, a colour, or nothing
+  if (isCustomType(type)) {
+    if (custom?.choice === "photo") return { kind: "photo", field: "customOptions", label: "style", required: true };
+    if (custom?.choice === "color") return { kind: "color", field: "customOptions", label: "colour", required: true };
+    return null;
+  }
   if (type === "mug") return { kind: "mug", field: "mugOptions", label: "mug look", required: true };
   if (type === "mirror") return { kind: "mirror", field: "mirrorOptions", label: "mirror", required: true };
   if (COLOR_TYPES.includes(type)) return { kind: "color", field: "colorOptions", label: "colour", required: true };
@@ -98,9 +105,21 @@ const optionKindFor = (type) => {
 // Returns { component, extraPrice } with clean values taken from the database, or { error }.
 const buildComponent = (product, comp, chosen) => {
   const type = comp.type;
-  const name = componentsOf(product).length > 1 ? `the ${COMPONENT_LABELS[type]} in "${product.name}"` : `"${product.name}"`;
+  const name = componentsOf(product).length > 1 ? `the ${comp.custom?.label || COMPONENT_LABELS[type]} in "${product.name}"` : `"${product.name}"`;
   const component = { type, uploadedImage: "", customText: "", initials: "", memorableDate: "" };
   let extraPrice = 0;
+
+  if (isCustomType(type)) {
+    component.custom = { label: comp.custom?.label || "Item", icon: comp.custom?.icon || "🎁" };
+  }
+
+  // Optional and free: a name or text for an item the admin added
+  if (comp.custom?.text) {
+    const text = String(chosen.customText || "").normalize("NFC").trim().replace(/\s+/g, " ");
+    const problem = textProblem(text, textRuleOf(comp.custom));
+    if (problem) return { error: `The text for ${name} ${problem}.` };
+    component.customText = text;
+  }
 
   if (type === "mug" || type === "mirror") {
     const image = String(chosen.uploadedImage || "");
@@ -147,13 +166,13 @@ const buildComponent = (product, comp, chosen) => {
     component.memorableDate = memorableDate;
   }
 
-  const optionKind = optionKindFor(type);
+  const optionKind = optionKindFor(comp);
   if (optionKind) {
     const available = (comp[optionKind.field] || []).filter((opt) => opt.active !== false);
     const wantedId = String(chosen.selectedOption?.id || chosen.selectedOption?._id || "");
     let option = wantedId ? available.find((opt) => String(opt._id) === wantedId) : null;
     // A mug with only one look has nothing to choose (carts saved before looks existed don't send one)
-    if ((type === "mug" || type === "mirror") && !wantedId && available.length === 1) option = available[0];
+    if ((type === "mug" || type === "mirror" || optionKind.kind === "photo") && !wantedId && available.length === 1) option = available[0];
     if (wantedId && !option) {
       return { error: `The ${optionKind.label} you chose for ${name} is no longer available. Please choose again.` };
     }
@@ -172,6 +191,24 @@ const buildComponent = (product, comp, chosen) => {
         extraPrice: optionPrice
       };
     }
+  }
+
+  // Optional extras of a kind the admin added
+  if (isCustomType(type)) {
+    const wanted = [...new Set((Array.isArray(chosen.selectedExtras) ? chosen.selectedExtras : []).map((e) => String(e?.id || "")).filter(Boolean))];
+    const available = comp.custom?.extras ? (comp.extraOptions || []).filter((opt) => opt.active !== false) : [];
+    const picked = wanted.map((id) => available.find((opt) => String(opt._id) === id));
+    if (picked.some((opt) => !opt)) {
+      return { error: `An extra you chose for ${name} is no longer available. Please choose again.` };
+    }
+    if (picked.length > 1 && !comp.custom.extrasMany) return { error: `You can add only one extra to ${name}.` };
+    component.selectedExtras = picked.map((opt) => ({
+      id: String(opt._id),
+      name: opt.name,
+      image: opt.image || "",
+      extraPrice: Math.max(0, Number(opt.extraPrice) || 0)
+    }));
+    extraPrice += component.selectedExtras.reduce((sum, e) => sum + e.extraPrice, 0);
   }
 
   return { component, extraPrice };
