@@ -807,3 +807,25 @@
 }
 
 .status-pill-mini.delivered { background: #15803d; color: #ffffff; border: 1px solid #15803d; }
+
+/* One month */
+.month-picker {
+  padding: 0.55rem 2rem 0.55rem 1rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid #c9b7a4;
+  background: #ecdcd0;
+  color: #5e4c40;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.month-picker.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.month-picker option {
+  background: #ffffff;
+  color: #26170d;
+}

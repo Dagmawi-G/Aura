@@ -452,3 +452,47 @@
   }
 }
 .status-pill.delivered { background: #15803d; color: #ffffff; border: 1px solid #15803d; }
+
+/* "Delivered" button on completed orders */
+.compact-deliver-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed rgba(22, 163, 74, 0.3);
+  cursor: default;
+}
+.btn-deliver {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 999px;
+  background: #15803d;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-deliver:hover:not(:disabled) { background: #166534; }
+.btn-deliver:disabled { opacity: 0.6; cursor: wait; }
+.btn-deliver-no {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.deliver-confirm-text {
+  margin-right: auto;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #15803d;
+}
+
+/* offsetLeft of the tabs is measured from the bar */
+.orders-filter-bar { position: relative; }

@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import "./Orders.css";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import DeliveryRouteModal from "../../components/DeliveryRouteModal/DeliveryRouteModal";
 
 export const getDeliveryCountdown = (deliveryDate, isUrgent) => {
@@ -67,7 +67,39 @@ const Orders = ({ url }) => {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("Live");
+  // The tab is kept in the address (?filter=Completed), so "Back to Orders" comes back to it
+  // const [statusFilter, setStatusFilter] = useState("Live");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFilter = searchParams.get("filter") || "Live";
+  const setStatusFilter = (key) => setSearchParams(key === "Live" ? {} : { filter: key }, { replace: true });
+  // The tab bar scrolls sideways on phones: keep the chosen tab in view (e.g. after "Back to Orders")
+  const filterBarRef = useRef(null);
+  useEffect(() => {
+    const bar = filterBarRef.current;
+    const active = bar?.querySelector(".order-filter-pill.active");
+    if (!active) return;
+    // Only the bar scrolls, never the page
+    bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+  }, [statusFilter]);
+
+  // Completed order waiting for a second tap on "Delivered", and the one being saved
+  const [confirmDeliveredId, setConfirmDeliveredId] = useState(null);
+  const [deliveringId, setDeliveringId] = useState(null);
+
+  const markDelivered = async (order) => {
+    setDeliveringId(order._id);
+    try {
+      const res = await axios.post(`${url}/api/order/status`, { orderId: order._id, status: "Delivered" });
+      if (!res.data.success) throw new Error(res.data.message);
+      setOrders((prev) => prev.map((o) => (o._id === order._id ? { ...o, status: "Delivered" } : o)));
+      toast.success(`${order.orderNumber} delivered. Its full amount now counts as paid.`);
+    } catch (e) {
+      toast.error(e.response?.data?.message || e.message || "Could not mark the order delivered");
+    } finally {
+      setDeliveringId(null);
+      setConfirmDeliveredId(null);
+    }
+  };
   const [activeRouteOrder, setActiveRouteOrder] = useState(null);
 
   const fetchOrders = async () => {
@@ -194,7 +226,7 @@ const Orders = ({ url }) => {
       </div>
 
       {/* Filter Tabs */}
-      <div className="orders-filter-bar aura-card">
+      <div className="orders-filter-bar aura-card" ref={filterBarRef}>
         {filterTabs.map((tab) => {
           const count = getTabCount(tab.key);
           return (
@@ -234,7 +266,7 @@ const Orders = ({ url }) => {
               <div
                 key={order._id}
                 className={`order-card-compact ${isCompleted ? "is-completed-card" : isCancelled ? "is-cancelled-card" : showUrgent ? "is-urgent-card" : ""}`}
-                onClick={() => navigate(`/orders/${order._id}`)}
+                onClick={() => navigate(`/orders/${order._id}`, { state: { backTo: searchParams.toString() } })}
               >
                 {/* Top: Order # + Urgent Flag + Status Pill */}
                 <div className="compact-card-top">
@@ -286,6 +318,32 @@ const Orders = ({ url }) => {
                     )}
                   </div>
                 </div>
+
+                {/* Completed orders: mark them delivered (asks once more, since it counts the full amount as paid) */}
+                {order.status === "Completed" && (
+                  <div className="compact-deliver-row" onClick={(e) => e.stopPropagation()}>
+                    {confirmDeliveredId === order._id ? (
+                      <>
+                        <span className="deliver-confirm-text">Handed over and fully paid?</span>
+                        <button type="button" className="btn-deliver-no" onClick={() => setConfirmDeliveredId(null)}>
+                          No
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-deliver"
+                          disabled={deliveringId === order._id}
+                          onClick={() => markDelivered(order)}
+                        >
+                          {deliveringId === order._id ? "Saving..." : "Yes, delivered"}
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="btn-deliver" onClick={() => setConfirmDeliveredId(order._id)}>
+                        🚚 Delivered
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

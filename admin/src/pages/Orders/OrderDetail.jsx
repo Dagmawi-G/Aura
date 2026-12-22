@@ -3,7 +3,7 @@ import ReactDOM from "react-dom";
 import "./OrderDetail.css";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import DeliveryRouteModal from "../../components/DeliveryRouteModal/DeliveryRouteModal";
 import { componentInfo } from "../../assets/itemTypes";
 import { resolveOrderCoordinates } from "../../utils/geocoding";
@@ -97,6 +97,9 @@ const getStatusClass = (status) => {
 const OrderDetail = ({ url }) => {
   const { orderId } = useParams();
   const navigate = useNavigate();
+  // Back to the list as it was left (same tab, e.g. Completed Orders)
+  const location = useLocation();
+  const ordersPage = `/orders${location.state?.backTo ? `?${location.state.backTo}` : ""}`;
 
   const [order, setOrder] = useState(null);
   const [currency, setCurrency] = useState("ETB");
@@ -126,7 +129,7 @@ const OrderDetail = ({ url }) => {
         const found = orderRes.data.data.find((o) => o._id === orderId);
         if (!found) {
           toast.error("Order not found");
-          navigate("/orders");
+          navigate(ordersPage);
           return;
         }
         setOrder(found);
@@ -215,7 +218,7 @@ const OrderDetail = ({ url }) => {
     <div className="order-detail-page fade-in">
       {/* Back button + Header */}
       <div className="detail-top-bar">
-        <button className="btn-back" onClick={() => navigate("/orders")}>
+        <button className="btn-back" onClick={() => navigate(ordersPage)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5">
             <polyline points="15 18 9 12 15 6" />
           </svg>

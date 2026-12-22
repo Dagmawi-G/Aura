@@ -11,7 +11,7 @@ const Analytics = ({ url }) => {
   const [orders, setOrders] = useState([]);
   const [currency, setCurrency] = useState("ETB");
   const [loading, setLoading] = useState(true);
-  const [timeframe, setTimeframe] = useState("all"); // 'all' | 'today' | 'week' | 'month'
+  const [timeframe, setTimeframe] = useState("all"); // 'all' | 'today' | 'week' | 'month' | 'm:2026-11' (one month)
 
   const fetchData = async () => {
     try {
@@ -38,9 +38,25 @@ const Analytics = ({ url }) => {
     fetchData();
   }, [url]);
 
+  // "2026-11" for the month an order was placed in
+  const monthOf = (order) => {
+    const d = new Date(order.createdAt || order.date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+  // Every month that has orders, newest first, e.g. { key: "2026-11", label: "November 2026" }
+  const monthsWithOrders = [...new Set(orders.map(monthOf))]
+    .filter((key) => !key.includes("NaN"))
+    .sort()
+    .reverse()
+    .map((key) => {
+      const [y, m] = key.split("-");
+      return { key, label: new Date(Number(y), Number(m) - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" }) };
+    });
+
   // Filter orders by timeframe
   const filteredOrders = orders.filter((order) => {
     if (timeframe === "all") return true;
+    if (timeframe.startsWith("m:")) return monthOf(order) === timeframe.slice(2);
     const orderDate = new Date(order.createdAt || order.date);
     const now = new Date();
 
@@ -277,6 +293,21 @@ const Analytics = ({ url }) => {
               </button>
             ))}
           </div>
+
+          {/* One month, from the months that have orders */}
+          <select
+            className={`month-picker ${timeframe.startsWith("m:") ? "active" : ""}`}
+            value={timeframe.startsWith("m:") ? timeframe : ""}
+            onChange={(e) => setTimeframe(e.target.value || "all")}
+            aria-label="Show one month"
+          >
+            <option value="">📅 Pick a month</option>
+            {monthsWithOrders.map((m) => (
+              <option key={m.key} value={`m:${m.key}`}>
+                {m.label}
+              </option>
+            ))}
+          </select>
 
           <button type="button" className="btn-refresh-analytics" onClick={fetchData} title="Refresh data">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
