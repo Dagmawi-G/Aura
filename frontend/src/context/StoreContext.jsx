@@ -1,5 +1,5 @@
 import axios from "axios";
-import { createContext, useEffect, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { cartItemUnitPrice, componentsOf, extraChoices, giftChoices, isSoldOut, packageStockLeft } from "../utils/itemTypes";
 
@@ -260,6 +260,9 @@ const StoreContextProvider = (props) => {
 
   const clearBuyNow = () => setBuyNowItem(null);
 
+  // What was typed at checkout, so going back to change the item does not lose it (in memory only, until a refresh)
+  const checkoutDraft = useRef({});
+
   // The shape stored for a cart (or buy-now) item
   function buildCartItem(itemPayload, cartItemId) {
     return {
@@ -466,6 +469,7 @@ const StoreContextProvider = (props) => {
     buyNowItem,
     startBuyNow,
     clearBuyNow,
+    checkoutDraft,
     getCartSubtotal,
     getCartDeliveryFee,
     getDeliveryLocations,

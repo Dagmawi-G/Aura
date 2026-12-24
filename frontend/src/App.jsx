@@ -1,8 +1,8 @@
-import React from "react";
+import React, { useEffect } from "react";
 import ReactDOM from "react-dom";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import Home from "./pages/Home/Home";
 import Cart from "./pages/Cart/Cart";
 import CartItemDetails from "./pages/CartItemDetails/CartItemDetails";
@@ -10,8 +10,20 @@ import PlaceOrder from "./pages/PlaceOrder/PlaceOrder";
 import TrackOrder from "./pages/TrackOrder/TrackOrder";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { trackPage } from "./utils/analytics";
+
+// Every address that is not the home page
+const OTHER_PAGES = /^\/(cart|order|orders|track|track-order|trackorder|myorders|my-orders)(\/|$)/;
 
 const App = () => {
+  const { pathname } = useLocation();
+  const isHome = !OTHER_PAGES.test(pathname);
+
+  // Count the visit (Google Analytics, live site only)
+  useEffect(() => {
+    trackPage(pathname);
+  }, [pathname]);
+
   const toastRoot = typeof document !== "undefined" ? document.getElementById("toast-root") || document.body : null;
 
   return (
@@ -50,7 +62,8 @@ const App = () => {
           <Route path="*" element={<Home />} />
         </Routes>
       </div>
-      <Footer />
+      {/* The footer is on the home page only */}
+      {isHome && <Footer />}
     </>
   );
 };

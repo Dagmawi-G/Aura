@@ -3,12 +3,22 @@ import "./FoodDisplay.css";
 import { StoreContext } from "../../context/StoreContext";
 import FoodItem from "../FoodItem/FoodItem";
 import CustomizeModal from "../CustomizeModal/CustomizeModal";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { isSoldOut } from "../../utils/itemTypes";
 
 const FoodDisplay = () => {
-  const { food_list, settings } = useContext(StoreContext);
+  const { food_list, settings, buyNowItem, clearBuyNow } = useContext(StoreContext);
   const [searchQuery, setSearchQuery] = useState("");
-  const [modalProduct, setModalProduct] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  // The item being customised is in the address (/?item=...), so the phone's Back button closes the window
+  // and "Back" at checkout can return to it
+  // const [modalProduct, setModalProduct] = useState(null);
+  // const [isModalOpen, setIsModalOpen] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const itemId = searchParams.get("item");
+  const found = itemId ? food_list.find((f) => f._id === itemId) : null;
+  const modalProduct = found && !isSoldOut(found) ? found : null;
   const [activeIndex, setActiveIndex] = useState(0);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -18,9 +28,20 @@ const FoodDisplay = () => {
   const trackRef = useRef(null);
 
   const handleOpenCustomize = (product) => {
-    setModalProduct(product);
-    setIsModalOpen(true);
+    clearBuyNow(); // start fresh, not with what was chosen for an earlier checkout
+    setSearchParams({ item: product._id }, { state: { openedHere: true } });
   };
+
+  const handleCloseCustomize = () => {
+    if (location.state?.openedHere) navigate(-1);
+    else setSearchParams({}, { replace: true }); // opened from a link or after a refresh
+  };
+
+  // The item is gone or sold out: just show the collection
+  useEffect(() => {
+    if (itemId && food_list.length > 0 && !modalProduct) setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemId, food_list]);
 
   const filteredList = food_list.filter((item) => {
     return (
@@ -210,14 +231,14 @@ const FoodDisplay = () => {
         )}
 
         {/* Customization Modal */}
-        {modalProduct && isModalOpen && (
+        {modalProduct && (
           <CustomizeModal
+            key={modalProduct._id}
             product={modalProduct}
-            isOpen={isModalOpen}
-            onClose={() => {
-              setIsModalOpen(false);
-              setModalProduct(null);
-            }}
+            isOpen
+            onClose={handleCloseCustomize}
+            // Coming back from checkout: show what was chosen
+            initialItem={buyNowItem?.foodId === modalProduct._id ? buyNowItem : null}
           />
         )}
       </section>

@@ -43,7 +43,24 @@ const sameSticker = (a, b) => stickerKey(a) === stickerKey(b);
 // Most Mix stickers on one mug (a Fixed sticker goes on its own)
 const MAX_MIX_STICKERS = 3;
 
-const CustomizeModal = ({ product, isOpen, onClose }) => {
+// What was chosen for each gift of a cart / checkout item, in the form this window keeps it
+const choicesFromItem = (item) =>
+  Object.fromEntries(
+    (item?.components || []).map((c) => [
+      c.type,
+      {
+        uploadedImage: c.uploadedImage || "",
+        initials: c.initials || "",
+        memorableDate: c.memorableDate || "",
+        customText: c.type === "mug" ? "" : c.customText || "",
+        selectedOptionId: c.selectedOption?.id || "",
+        extraIds: (c.selectedExtras || []).map((e) => e.id)
+      }
+    ])
+  );
+
+// initialItem: the item as it was sent to checkout, when the customer comes back to change it
+const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
   const navigate = useNavigate();
   const {
     url,
@@ -64,21 +81,23 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   const [showLocationConflictModal, setShowLocationConflictModal] = useState(false);
   const [validationError, setValidationError] = useState("");
 
-  const [customText, setCustomText] = useState("");
+  const [customText, setCustomText] = useState(initialItem?.customText || "");
   const fontStyle = "modern";
-  const [selectedStickers, setSelectedStickers] = useState([]);
+  const [selectedStickers, setSelectedStickers] = useState(initialItem?.selectedStickers || []);
   // Cart item waiting for the customer to confirm the order preview (Order & Pay)
   const [previewItem, setPreviewItem] = useState(null);
   useEffect(() => {
     if (!isOpen) setPreviewItem(null);
   }, [isOpen]);
-  const [stickerTab, setStickerTab] = useState("Mix"); // 'Mix' or 'Fixed'
+  const [stickerTab, setStickerTab] = useState(
+    initialItem?.selectedStickers?.some((s) => s.stickerType === "Fixed") ? "Fixed" : "Mix"
+  ); // 'Mix' or 'Fixed'
 
   // Gifts in this package and what the customer chose for each:
   // type -> { uploadedImage, initials, memorableDate, selectedOptionId }
   const components = componentsOf(product);
   const hasMug = components.some((c) => c.type === "mug");
-  const [choices, setChoices] = useState({});
+  const [choices, setChoices] = useState(() => choicesFromItem(initialItem));
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Compact layout: one gift section open at a time (the first one to start), and a photo shown large when tapped
@@ -736,8 +755,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     // Step by step: the customer already saw the review step, so go straight to Order & Pay
     if (directCheckout && stepperOn) {
       startBuyNow(payload);
-      onClose();
-      navigate("/order");
+      navigate("/order", { state: { fromItem: true } });
       return;
     }
 
@@ -757,9 +775,8 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
     // Order & Pay checks out this item on its own; the cart is left as it is
     // addCustomizedItemToCart(previewItem);
     startBuyNow(previewItem);
-    setPreviewItem(null);
-    onClose();
-    navigate("/order");
+    // The window stays in the history, so "Back" at checkout returns to it
+    navigate("/order", { state: { fromItem: true } });
   };
 
   if (!isOpen || !product) return null;
@@ -982,7 +999,7 @@ const CustomizeModal = ({ product, isOpen, onClose }) => {
   );
 
   return ReactDOM.createPortal(
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop customize-full-page">
       <div
         className={`customize-modal-card fade-in layout-${layout} cm-styled`}
         onClick={(e) => e.stopPropagation()}

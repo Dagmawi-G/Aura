@@ -3326,3 +3326,39 @@
   font-weight: 600;
   color: var(--text-muted);
 }
+
+/* The customise window fills the whole page. On wide screens its content stays in a readable column. */
+.modal-backdrop.customize-full-page {
+  padding: 0;
+  align-items: stretch;
+  background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.customize-full-page .customize-modal-card.cm-styled {
+  --side: max(0.9rem, calc((100% - 860px) / 2));
+  max-width: none;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.customize-full-page .customize-modal-card .sheet-grab-bar {
+  display: none;
+}
+.customize-full-page .cm-styled .customize-modal-header.cust-hero-header {
+  padding-left: var(--side);
+  padding-right: var(--side);
+  padding-top: calc(0.9rem + env(safe-area-inset-top, 0px));
+}
+.customize-full-page .customize-modal-card.cm-styled .customize-modal-body {
+  padding-left: var(--side);
+  padding-right: var(--side);
+}
+.customize-full-page .customize-modal-card.cm-styled .customize-modal-footer {
+  padding-left: var(--side);
+  padding-right: var(--side);
+  border-radius: 0;
+}

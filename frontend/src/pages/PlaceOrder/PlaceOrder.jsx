@@ -3,7 +3,7 @@ import "./PlaceOrder.css";
 import { StoreContext } from "../../context/StoreContext";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import BankLogo, { getPaymentProviderInfo } from "../../components/BankLogos/BankLogos";
 import { searchAddisPlaces } from "../../utils/geocoding";
 import { sanitizePhoneInput, isValidEthiopianPhone } from "../../utils/phone";
@@ -41,6 +41,7 @@ const PlaceOrder = () => {
     cartItems: cartItemsInCart,
     buyNowItem,
     clearBuyNow,
+    checkoutDraft,
     cartDeliveryInfo,
     clearCart,
     getCartSubtotal,
@@ -58,19 +59,22 @@ const PlaceOrder = () => {
   // otherwise the whole cart is checked out.
   const cartItems = useMemo(() => (buyNowItem ? [buyNowItem] : cartItemsInCart), [buyNowItem, cartItemsInCart]);
 
+  // What was already filled in, when the customer went back to change the item and returned
+  const draft = checkoutDraft.current;
+
   // Pickup or delivery, chosen here for the whole order
-  const [deliveryType, setDeliveryType] = useState("");
-  const [deliveryLocationId, setDeliveryLocationId] = useState("");
+  const [deliveryType, setDeliveryType] = useState(draft.deliveryType || "");
+  const [deliveryLocationId, setDeliveryLocationId] = useState(draft.deliveryLocationId || "");
   const deliveryLocations = getDeliveryLocations();
   const selectedLocation = deliveryLocations.find((loc) => String(loc._id) === deliveryLocationId) || null;
   const availableDates = getAvailableDates(deliveryType);
 
 
   // Customer Information
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
-  const [customerSecondaryPhone, setCustomerSecondaryPhone] = useState("");
-  const [deliveryDate, setDeliveryDate] = useState("");
+  const [customerName, setCustomerName] = useState(draft.customerName || "");
+  const [customerPhone, setCustomerPhone] = useState(draft.customerPhone || "");
+  const [customerSecondaryPhone, setCustomerSecondaryPhone] = useState(draft.customerSecondaryPhone || "");
+  const [deliveryDate, setDeliveryDate] = useState(draft.deliveryDate || "");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [customerCoordinates, setCustomerCoordinates] = useState(null);
   const [addressSuggestions, setAddressSuggestions] = useState([]);
@@ -107,20 +111,20 @@ const PlaceOrder = () => {
     }, 250);
   };
 
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(draft.notes || "");
   // Same-day urgent orders are switched off (the earliest pickup is tomorrow); kept for the commented-out UI
   const [isUrgent, setIsUrgent] = useState(false);
 
   // Payment Selection & Transaction Reference
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
-  const [selectedPaymentAccount, setSelectedPaymentAccount] = useState("");
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(draft.selectedPaymentMethod || "");
+  const [selectedPaymentAccount, setSelectedPaymentAccount] = useState(draft.selectedPaymentAccount || "");
   const [paymentReference, setPaymentReference] = useState("");
   // Proof of payment: the screenshot plus the transaction number shown on it (both required)
   // const [proofMode, setProofMode] = useState("screenshot");
   const proofMode = "both";
   // Name on the account that paid, when someone else paid (optional)
-  const [payerName, setPayerName] = useState("");
-  const [paymentProof, setPaymentProof] = useState("");
+  const [payerName, setPayerName] = useState(draft.payerName || "");
+  const [paymentProof, setPaymentProof] = useState(draft.paymentProof || "");
   const [uploadingProof, setUploadingProof] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
@@ -129,6 +133,23 @@ const PlaceOrder = () => {
   const [submittedOrder, setSubmittedOrder] = useState(null);
   const [submittedPaymentStatus, setSubmittedPaymentStatus] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    checkoutDraft.current = submittedOrder
+      ? {}
+      : {
+          deliveryType, deliveryLocationId, customerName, customerPhone, customerSecondaryPhone, deliveryDate,
+          notes, selectedPaymentMethod, selectedPaymentAccount, payerName, paymentProof
+        };
+  });
+
+  // Back to the customise window with everything still chosen, or to the cart when the cart is checked out
+  const location = useLocation();
+  const handleBack = () => {
+    if (!buyNowItem) navigate("/cart");
+    else if (location.state?.fromItem) navigate(-1);
+    else navigate(`/?item=${buyNowItem.foodId}`, { replace: true });
+  };
 
   // const subtotal = getCartSubtotal();
   const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
@@ -563,6 +584,9 @@ const PlaceOrder = () => {
 
   return (
     <div className="place-order-page fade-in">
+      <button type="button" className="btn-checkout-back" onClick={handleBack} disabled={submitting || uploadingProof}>
+        ← {buyNowItem ? "Back to customise" : "Back to cart"}
+      </button>
       <div className="checkout-header">
         <h1 className="page-heading">Pre-Payment & Order Submission</h1>
         <p className="page-subheading">
