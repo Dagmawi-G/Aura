@@ -3,6 +3,7 @@ import "./Login.css";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { StoreContext } from "../../context/StoreContext";
+import InstallApp from "../../components/InstallApp/InstallApp";
 
 const Login = ({ url }) => {
   const { login } = useContext(StoreContext);
@@ -128,6 +129,9 @@ const Login = ({ url }) => {
         <div className="login-footer-security">
           <span>🔒 256-Bit Encrypted Administrator Session</span>
         </div>
+
+        {/* The iPhone app keeps its own sign-in, so it is better installed before signing in */}
+        <InstallApp variant="bar" />
       </div>
     </div>
   );

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>No internet · Aura Admin</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; box-sizing: border-box; background: #fef5ee; color: #26170d; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; }
+      img { width: 120px; height: 120px; border-radius: 28px; }
+      h1 { font-size: 1.35rem; margin: 1rem 0 0.4rem; }
+      p { margin: 0 0 1.4rem; color: #5e4c40; line-height: 1.5; }
+      button { font: inherit; font-weight: 700; color: #fff; background: #3d2314; border: 0; border-radius: 999px; padding: 0.8rem 1.8rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icon-192.png" alt="Aura Admin" />
+      <h1>No internet connection</h1>
+      <p>Check your Wi-Fi or mobile data.<br />Your orders will show again when you are back online.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+    <script>
+      window.addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

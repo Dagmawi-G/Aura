@@ -3,6 +3,7 @@ import "./NotificationModal.css";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { needsInstallForAlerts } from "../../utils/installApp";
 
 // Utility: Convert base64 VAPID key to Uint8Array for PushManager
 function urlBase64ToUint8Array(base64String) {
@@ -191,6 +192,10 @@ const NotificationModal = ({ url }) => {
 
   // Handler to enable push notifications on mobile phone or PC
   const handleEnablePush = async () => {
+    if (needsInstallForAlerts() && !("Notification" in window)) {
+      toast.info("On iPhone, install the Aura Admin app first (Settings → Install), then turn on notifications inside the app.", { autoClose: 9000 });
+      return;
+    }
     if (!("Notification" in window)) {
       toast.error("This browser does not support Web Push Notifications");
       return;

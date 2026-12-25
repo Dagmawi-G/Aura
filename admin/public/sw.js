@@ -1,11 +1,47 @@
-// Service Worker for Aura Admin Web Push Notifications
+// Service Worker for Aura Admin: Web Push Notifications, and a friendly page without internet (for the installed app).
+// The admin itself is never kept here, so it always shows the latest version and orders.
+const CACHE = "aura-admin-offline-v1";
+const OFFLINE_PAGE = "/offline.html";
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll([OFFLINE_PAGE, "/icon-192.png"]))
+      .catch(() => {}) // notifications must work even if this fails
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(names.filter((name) => name.startsWith("aura-admin-offline-") && name !== CACHE).map((name) => caches.delete(name)));
+      // Start loading the page without waiting for this file to wake up
+      if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
+      await self.clients.claim();
+    })()
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.mode === "navigate") {
+    event.respondWith(
+      (async () => {
+        try {
+          return (await event.preloadResponse) || (await fetch(request));
+        } catch (e) {
+          return (await caches.match(OFFLINE_PAGE)) || Response.error();
+        }
+      })()
+    );
+  } else if (new URL(request.url).pathname === "/icon-192.png") {
+    // The logo on the offline page
+    event.respondWith(fetch(request).catch(async () => (await caches.match("/icon-192.png")) || Response.error()));
+  }
+  // Everything else goes straight to the network
 });
 
 self.addEventListener("push", (event) => {

@@ -4,6 +4,7 @@ import "./Settings.css";
 import axios from "axios";
 import { toast } from "react-toastify";
 import BankLogo from "../../components/BankLogos/BankLogos";
+import InstallApp from "../../components/InstallApp/InstallApp";
 import { sanitizePhoneInput, isValidEthiopianPhone } from "../../utils/phone";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -409,6 +410,7 @@ const Settings = ({ url }) => {
           <p className="page-subheading">
             Configure store location, configurable delivery fee tiers, and Ethiopian bank/mobile payment accounts
           </p>
+          <InstallApp variant="button" />
         </div>
         <button
           type="button"

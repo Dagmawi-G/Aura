@@ -10,6 +10,7 @@ import Admins from "./pages/Admins/Admins";
 import Analytics from "./pages/Analytics/Analytics";
 import Login from "./pages/Login/Login";
 import NotificationModal from "./components/NotificationModal/NotificationModal";
+import InstallApp from "./components/InstallApp/InstallApp";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { StoreContext } from "./context/StoreContext";
@@ -55,6 +56,7 @@ const App = () => {
       <Navbar url={url} />
       <NotificationModal url={url} />
       <main className="admin-main-content">
+        <InstallApp variant="bar" />
         <Routes>
           <Route path="/" element={<List url={url} />} />
           <Route path="/items" element={<List url={url} />} />
