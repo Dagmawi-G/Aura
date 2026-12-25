@@ -10,6 +10,7 @@ import { sanitizePhoneInput, isValidEthiopianPhone } from "../../utils/phone";
 import { getAvailableDates, describeDate, formatDateLong } from "../../utils/schedule";
 import { describeComponents } from "../../utils/itemTypes";
 import PhotoUpload from "../../components/CustomizeModal/PhotoUpload";
+import { trackBeginCheckout, trackPaymentProof, trackPurchase } from "../../utils/analytics";
 
 // Short personalisation summary of a cart / order item, one part per gift in the package
 const personalisationSummary = (item) => describeComponents(item).join(" | ");
@@ -142,6 +143,17 @@ const PlaceOrder = () => {
           notes, selectedPaymentMethod, selectedPaymentAccount, payerName, paymentProof
         };
   });
+
+  // Count that checkout was opened
+  useEffect(() => {
+    trackBeginCheckout(cartItems, settings.currency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleProofChange = (proof) => {
+    setPaymentProof(proof);
+    if (proof && !paymentProof) trackPaymentProof(cartItems, settings.currency, selectedPaymentMethod);
+  };
 
   // Back to the customise window with everything still chosen, or to the cart when the cart is checked out
   const location = useLocation();
@@ -400,6 +412,7 @@ const PlaceOrder = () => {
       if (res.data.success) {
         setSubmittedOrder(res.data.order);
         setSubmittedPaymentStatus(res.data.paymentStatus || "");
+        trackPurchase(cartItems, settings.currency, deliveryFee, selectedPaymentMethod);
         if (res.data.order?.orderNumber) {
           localStorage.setItem("aura_last_order", res.data.order.orderNumber);
         }
@@ -1117,7 +1130,7 @@ const PlaceOrder = () => {
                 <div id="co-proof" />
                 <PhotoUpload
                   value={paymentProof}
-                  onChange={setPaymentProof}
+                  onChange={handleProofChange}
                   url={url}
                   endpoint="/api/order/upload-payment-proof"
                   emptyText="Tap to upload your payment screenshot"

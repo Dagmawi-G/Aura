@@ -1,5 +1,6 @@
 // Installing the store on a phone (or computer) as an app.
 import { useSyncExternalStore } from "react";
+import { trackInstall } from "./analytics";
 
 let installEvent = null; // Chrome, Edge and Samsung Internet hand us this when the store can be installed
 let installed = false;
@@ -16,6 +17,7 @@ export const startInstallSupport = () => {
   window.addEventListener("appinstalled", () => {
     installEvent = null;
     installed = true;
+    trackInstall();
     changed();
   });
   // Only on the live site: while developing it would get in the way

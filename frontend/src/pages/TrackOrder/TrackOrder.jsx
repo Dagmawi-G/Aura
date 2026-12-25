@@ -6,6 +6,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { describeComponents, componentPhotos } from "../../utils/itemTypes";
 import { formatDateLong } from "../../utils/schedule";
+import { trackOrderLookup } from "../../utils/analytics";
 
 const getDeliveryCountdown = (deliveryDate, isUrgent) => {
   if (!deliveryDate) {
@@ -161,6 +162,7 @@ const TrackOrder = () => {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (query.trim()) trackOrderLookup();
             handleTrack();
           }}
           className="track-search-bar"
@@ -185,6 +187,7 @@ const TrackOrder = () => {
               className="recent-order-chip"
               onClick={() => {
                 setQuery(lastOrderNumber);
+                trackOrderLookup();
                 handleTrack(lastOrderNumber);
               }}
             >

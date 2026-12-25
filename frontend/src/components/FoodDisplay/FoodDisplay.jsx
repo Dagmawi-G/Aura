@@ -5,6 +5,7 @@ import FoodItem from "../FoodItem/FoodItem";
 import CustomizeModal from "../CustomizeModal/CustomizeModal";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { isSoldOut } from "../../utils/itemTypes";
+import { trackViewItem } from "../../utils/analytics";
 
 const FoodDisplay = () => {
   const { food_list, settings, buyNowItem, clearBuyNow } = useContext(StoreContext);
@@ -29,6 +30,7 @@ const FoodDisplay = () => {
 
   const handleOpenCustomize = (product) => {
     clearBuyNow(); // start fresh, not with what was chosen for an earlier checkout
+    trackViewItem(product, settings.currency);
     setSearchParams({ item: product._id }, { state: { openedHere: true } });
   };
 

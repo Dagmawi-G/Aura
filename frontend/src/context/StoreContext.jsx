@@ -2,6 +2,7 @@ import axios from "axios";
 import { createContext, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { cartItemUnitPrice, componentsOf, extraChoices, giftChoices, isSoldOut, packageStockLeft } from "../utils/itemTypes";
+import { trackAddToCart } from "../utils/analytics";
 
 export const StoreContext = createContext(null);
 
@@ -228,6 +229,7 @@ const StoreContextProvider = (props) => {
     const newItem = buildCartItem(itemPayload, cartItemId);
 
     setCartItems((prev) => [...prev, newItem]);
+    trackAddToCart(newItem, settings.currency);
     toast.success("Customized item added to your cart!");
     return newItem;
   };
