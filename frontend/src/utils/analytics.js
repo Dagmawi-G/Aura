@@ -16,7 +16,6 @@ const start = () => {
   window.dataLayer = window.dataLayer || [];
   gtag("js", new Date());
   gtag("config", GA_ID, {
-    send_page_view: false, // sent by trackPage, because pages change without loading
     allow_google_signals: false,
     allow_ad_personalization_signals: false
   });
@@ -41,7 +40,12 @@ export const trackPage = (pathname) => {
   const address = { page_location: window.location.origin + page, page_path: page };
   window.dataLayer = window.dataLayer || [];
   gtag("set", address);
-  start();
+  // Google counts the first page by itself, even when told not to. Only the pages after it are sent from here,
+  // because they change without loading. Sending the first one too would count it twice.
+  if (!started) {
+    start();
+    return;
+  }
   gtag("event", "page_view", { ...address, page_title: document.title });
 };
 
