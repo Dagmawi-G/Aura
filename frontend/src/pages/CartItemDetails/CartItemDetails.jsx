@@ -122,7 +122,11 @@ const CartItemDetails = () => {
       } else {
         // Up to 3 Mix stickers
         if (selectedStickers.filter((s) => s.stickerType !== "Fixed").length >= MAX_MIX_STICKERS) {
-          toast.warning(`You can choose up to ${MAX_MIX_STICKERS} Mix stickers. Remove one to pick another.`);
+          // Stays longer than other messages so there is time to read it; the id stops repeated taps stacking copies
+          toast.warning(`You can choose up to ${MAX_MIX_STICKERS} Mix stickers. Remove one to pick another.`, {
+            toastId: "mix-sticker-limit",
+            autoClose: 7000
+          });
           return;
         }
         setSelectedStickers((prev) => [
@@ -333,8 +337,7 @@ const CartItemDetails = () => {
               </span>
             </div>
 
-            {/* How many stickers can be chosen */}
-            {/* How many stickers can be chosen on the tab being shown */}
+            {/* How many can be chosen: removed, the 0/3 badge and the message on a fourth sticker already say it
             <p className="sticker-limit-note">
               {stickerTab === "Fixed" ? (
                 <>📌 Only <strong>1 Fixed sticker</strong> can be selected.</>
@@ -342,6 +345,7 @@ const CartItemDetails = () => {
                 <>🎨 You can select up to <strong>{MAX_MIX_STICKERS} Mix stickers</strong>.</>
               )}
             </p>
+            */}
             {/* Sticker Tabs */}
             <div className="details-sticker-tabs">
               <button
@@ -415,15 +419,15 @@ const CartItemDetails = () => {
             </div>
 
             {/* Instruction Note below stickers */}
-            {stickerTab === "Mix" ? (
+            {/* Mix note: removed, the 0/3 badge already says it
               <div className="details-tab-note-box mix-note">
                 <span className="note-icon">💡</span>
                 <span className="note-text">
-                  {/* <strong>Note:</strong> Multiple stickers allowed */}
                   <strong>Note:</strong> Up to {MAX_MIX_STICKERS} stickers allowed
                 </span>
               </div>
-            ) : (
+            */}
+            {stickerTab === "Fixed" && (
               <div className="details-tab-note-box fixed-note">
                 <span className="note-icon">📌</span>
                 <span className="note-text">

@@ -574,7 +574,11 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
       } else {
         // Up to 3 Mix stickers
         if (selectedStickers.filter((s) => s.stickerType !== "Fixed").length >= MAX_MIX_STICKERS) {
-          toast.warning(`You can choose up to ${MAX_MIX_STICKERS} Mix stickers. Remove one to pick another.`);
+          // Stays longer than other messages so there is time to read it; the id stops repeated taps stacking copies
+          toast.warning(`You can choose up to ${MAX_MIX_STICKERS} Mix stickers. Remove one to pick another.`, {
+            toastId: "mix-sticker-limit",
+            autoClose: 7000
+          });
           return;
         }
         // Selecting a Mixed sticker automatically deselects any previously selected Fixed stickers, allowing multiple Mixed stickers
@@ -856,8 +860,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
                 </span>
               </div>
 
-              {/* How many stickers can be chosen */}
-              {/* How many stickers can be chosen on the tab being shown */}
+              {/* How many can be chosen: removed, the 0/3 badge and the message on a fourth sticker already say it
               <p className="sticker-limit-note">
                 {stickerTab === "Fixed" ? (
                   <>📌 Only <strong>1 Fixed sticker</strong> can be selected.</>
@@ -865,6 +868,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
                   <>🎨 You can select up to <strong>{MAX_MIX_STICKERS} Mix stickers</strong>.</>
                 )}
               </p>
+              */}
               {/* Classification Tabs: Mix vs Fixed */}
               <div className="sticker-class-tabs">
                 <button
@@ -933,15 +937,16 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
               </div>
 
               {/* Note placed right below the scrollable sticker section */}
+              {/* Mix note: removed, the 0/3 badge already says it
               {stickerTab === "Mix" && (
                 <div className="mix-theme-note-card">
                   <span className="mix-note-icon">💡</span>
                   <div className="mix-note-text">
-                    {/* <strong>Note:</strong> Multiple stickers allowed */}
                     <strong>Note:</strong> Up to {MAX_MIX_STICKERS} stickers allowed
                   </div>
                 </div>
               )}
+              */}
 
               {stickerTab === "Fixed" && (
                 <div className="mix-theme-note-card" style={{ background: "#fef3c7", borderColor: "#fde68a" }}>

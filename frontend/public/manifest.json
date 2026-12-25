@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Aura Collection",
+  "short_name": "Aura",
+  "description": "Personalised mugs and gift packages. Customise, order and track your gifts.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fef5ee",
+  "theme_color": "#3d2314",
+  "categories": ["shopping"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

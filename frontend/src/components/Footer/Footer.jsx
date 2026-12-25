@@ -2,6 +2,7 @@ import React, { useContext } from "react";
 import "./Footer.css";
 import { Link } from "react-router-dom";
 import { StoreContext } from "../../context/StoreContext";
+import InstallApp from "../InstallApp/InstallApp";
 
 const Footer = () => {
   const { settings } = useContext(StoreContext);
@@ -29,6 +30,7 @@ const Footer = () => {
             <span className="footer-badge">🚚 Fast Fulfillment</span>
             <span className="footer-badge">🛡️ Guest Checkout</span>
           </div>
+          <InstallApp variant="footer" />
         </div>
 
         {/* Center Column: Quick Links */}
