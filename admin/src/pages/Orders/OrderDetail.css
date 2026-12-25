@@ -57,8 +57,16 @@
 }
 
 .detail-date {
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
+  background: var(--surface);
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.detail-date strong {
+  color: var(--text-main);
 }
 
 .target-due-pill {

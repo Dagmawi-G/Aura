@@ -9,6 +9,7 @@ import OrderPreview from "./OrderPreview";
 import { componentsOf, extraChoices, componentInfo, getComponentOptions, isChoiceOut, MUG_NAME_FEE, mugNameFee } from "../../utils/itemTypes";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import StickerScroll from "../StickerScroll/StickerScroll";
 import {
   getNearestAddisPlace,
   reverseGeocodeCoordinates,
@@ -888,7 +889,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
               </div>
 
               {/* Scrollable Sticker Section (2 per row) */}
-              <div className="cust-stickers-scroll-wrap">
+              <StickerScroll className="cust-stickers-scroll-wrap">
                 <div className="cust-stickers-grid">
                   {(stickerTab === "Mix" ? mixStickers : fixedStickers).length === 0 ? (
                     <p className="no-stickers-note">
@@ -923,18 +924,19 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
                               <span className="cust-sticker-check-icon">✓</span>
                             )}
                           </div>
-                          {/* When a sticker is selected, display its name below the sticker to indicate selection */}
+                          {/* Name on the picked card: removed because it made the card grow. "Selected Stickers" below shows it.
                           {isSelected && (
                             <div className="cust-sticker-selected-label">
                               <span className="cust-sticker-name">{st.name}</span>
                             </div>
                           )}
+                          */}
                         </div>
                       );
                     })
                   )}
                 </div>
-              </div>
+              </StickerScroll>
 
               {/* Note placed right below the scrollable sticker section */}
               {/* Mix note: removed, the 0/3 badge already says it

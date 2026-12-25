@@ -307,8 +307,10 @@
   max-height: 310px;
   overflow-y: auto;
   padding-right: 4px;
+  /* The scroll bar is drawn by StickerScroll now, because phones hide this one
   scrollbar-width: thin;
   scrollbar-color: #d6d3d1 transparent;
+  */
 }
 
 .details-stickers-grid {

@@ -4,6 +4,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import DeliveryRouteModal from "../../components/DeliveryRouteModal/DeliveryRouteModal";
+import { getPlacedTime } from "../../utils/orderTime";
 
 export const getDeliveryCountdown = (deliveryDate, isUrgent) => {
   if (!deliveryDate) {
@@ -257,6 +258,7 @@ const Orders = ({ url }) => {
         <div className="orders-list">
           {filteredOrders.map((order) => {
             const countdown = getDeliveryCountdown(order.deliveryDate, order.isUrgent);
+            const placed = getPlacedTime(order);
             // Delivered orders look like completed ones (green card, no countdown)
             const isCompleted = order.status === "Completed" || order.status === "Delivered";
             const isCancelled = order.status === "Cancelled";
@@ -280,6 +282,13 @@ const Orders = ({ url }) => {
                     {normalizeStatus(order.status)}
                   </span>
                 </div>
+
+                {placed && (
+                  <div className="compact-placed">
+                    🕒 Placed: <strong>{placed.full}</strong>
+                    <span className="compact-placed-ago">{placed.ago}</span>
+                  </div>
+                )}
 
                 {/* 3 Core Fields: Name, Due Date, Amount of Mugs */}
                 <div className="compact-card-content">

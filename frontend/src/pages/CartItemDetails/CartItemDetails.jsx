@@ -4,6 +4,7 @@ import { StoreContext, getImageUrl } from "../../context/StoreContext";
 import { toast } from "react-toastify";
 import "./CartItemDetails.css";
 import { componentsOf, describeComponents, componentPhotos, chosenMugImage, cartItemUnitPrice, MUG_NAME_FEE } from "../../utils/itemTypes";
+import StickerScroll from "../../components/StickerScroll/StickerScroll";
 
 // A sticker is told apart by its own id, not its name: a Mix and a Fixed sticker can share a name
 const stickerKey = (s) => String(s?._id || s?.id || s?.name || "");
@@ -365,7 +366,7 @@ const CartItemDetails = () => {
             </div>
 
             {/* Scrollable Sticker Selection Grid (2 per row) */}
-            <div className="details-stickers-scroll-wrap">
+            <StickerScroll className="details-stickers-scroll-wrap">
               <div className="details-stickers-grid">
                 {(stickerTab === "Mix" ? mixStickers : fixedStickers).length === 0 ? (
                   <p className="no-stickers-text">
@@ -406,17 +407,19 @@ const CartItemDetails = () => {
                             <span className="details-check-icon">✓</span>
                           )}
                         </div>
+                        {/* Name on the picked card: removed because it made the card grow. "Selected Stickers" below shows it.
                         {isSelected && (
                           <div className="details-sticker-name-tag">
                             <span>{st.name}</span>
                           </div>
                         )}
+                        */}
                       </div>
                     );
                   })
                 )}
               </div>
-            </div>
+            </StickerScroll>
 
             {/* Instruction Note below stickers */}
             {/* Mix note: removed, the 0/3 badge already says it

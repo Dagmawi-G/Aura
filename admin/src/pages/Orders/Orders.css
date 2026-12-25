@@ -224,6 +224,25 @@
   50% { opacity: 0.9; transform: scale(1.03); }
 }
 
+/* When the order was placed */
+.compact-placed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.4rem;
+  font-size: 0.8rem;
+  color: #5e4c40;
+}
+
+.compact-placed strong {
+  font-weight: 700;
+  color: #26170d;
+}
+
+.compact-placed-ago::before {
+  content: "· ";
+}
+
 /* ── 2 Core Fields Grid (Name, Due Date) ── */
 .compact-card-content {
   display: grid;

@@ -9,6 +9,7 @@ import { componentInfo } from "../../assets/itemTypes";
 import { resolveOrderCoordinates } from "../../utils/geocoding";
 import { getYangoUrl, openYangoApp } from "../../utils/yango";
 import { getImageUrl } from "../../assets/assets";
+import { getPlacedTime } from "../../utils/orderTime";
 
 export const getDeliveryCountdown = (deliveryDate, isUrgent) => {
   if (!deliveryDate) {
@@ -214,6 +215,8 @@ const OrderDetail = ({ url }) => {
   // Cloudinary only sends a file as a download when asked to with fl_attachment
   const downloadUrl = (src) => (src.includes("res.cloudinary.com") ? src.replace("/upload/", "/upload/fl_attachment/") : src);
 
+  const placed = getPlacedTime(order);
+
   return (
     <div className="order-detail-page fade-in">
       {/* Back button + Header */}
@@ -230,12 +233,11 @@ const OrderDetail = ({ url }) => {
           <span className={`status-pill ${getStatusClass(order.status)}`}>{normalizeStatus(order.status)}</span>
         </div>
         <div className="detail-date-wrap">
-          <span className="detail-date">
-            Placed: {new Date(order.createdAt || order.date).toLocaleString("en-ET", {
-              weekday: "short", year: "numeric", month: "short",
-              day: "numeric", hour: "2-digit", minute: "2-digit",
-            })}
-          </span>
+          {placed && (
+            <span className="detail-date">
+              🕒 Placed: <strong>{placed.full}</strong> · {placed.ago}
+            </span>
+          )}
           {order.deliveryDate && (() => {
             const countdown = getDeliveryCountdown(order.deliveryDate, order.isUrgent);
             return (

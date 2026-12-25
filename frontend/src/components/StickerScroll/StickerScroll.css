@@ -1,0 +1,43 @@
+.sticker-scroll {
+  position: relative;
+}
+
+/* The browser's own bar is replaced by the one below, which never hides */
+.sticker-scroll > .sticker-scroll-box {
+  padding-right: 18px;
+  scrollbar-width: none;
+}
+
+.sticker-scroll > .sticker-scroll-box::-webkit-scrollbar {
+  display: none;
+}
+
+/* Wider than it looks, so it is easy to grab */
+.sticker-scroll-bar {
+  position: absolute;
+  top: 4px;
+  bottom: 6px;
+  right: 0;
+  width: 16px;
+  display: flex;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.sticker-scroll-bar.not-needed {
+  visibility: hidden;
+}
+
+.sticker-scroll-track {
+  width: 7px;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(61, 35, 20, 0.15);
+}
+
+.sticker-scroll-thumb {
+  width: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
