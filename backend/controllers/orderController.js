@@ -634,6 +634,7 @@ const submitGuestOrder = async (req, res) => {
     };
     if (verification.status === "verified") {
       newOrder.status = "Payment Verified";
+      newOrder.statusTimes.paymentVerified = new Date();
     }
     await newOrder.save();
 
@@ -673,6 +674,13 @@ const listOrders = async (req, res) => {
 
 // Update order status
 const ALLOWED_STATUSES = ["Ordered", "Payment Verified", "Completed", "Delivered", "Cancelled"];
+// Where the time of each status is kept in statusTimes
+const STATUS_TIME_FIELDS = {
+  "Payment Verified": "paymentVerified",
+  Completed: "completed",
+  Delivered: "delivered",
+  Cancelled: "cancelled"
+};
 
 const updateStatus = async (req, res) => {
   try {
@@ -696,12 +704,18 @@ const updateStatus = async (req, res) => {
     const stickerNeeds = stickerNeedsFromItems(order.items);
     let updatedOrder;
 
+    // Save when the status changed. Choosing the same status again keeps the first time.
+    const change = { status };
+    if (order.status !== status && STATUS_TIME_FIELDS[status]) {
+      change[`statusTimes.${STATUS_TIME_FIELDS[status]}`] = new Date();
+    }
+
     if (!wasCancelled && willBeCancelled) {
       // Cancelling returns the order's stickers and package gifts to stock. The status filter makes sure
       // a repeated request cannot return them twice.
       updatedOrder = await orderModel.findOneAndUpdate(
         { _id: orderId, status: { $ne: "Cancelled" } },
-        { status },
+        change,
         { new: true }
       );
       if (updatedOrder) {
@@ -727,7 +741,7 @@ const updateStatus = async (req, res) => {
       }
       updatedOrder = await orderModel.findOneAndUpdate(
         { _id: orderId, status: "Cancelled" },
-        { status, packageStock: packageReservation.taken },
+        { ...change, packageStock: packageReservation.taken },
         { new: true }
       );
       if (!updatedOrder) {
@@ -735,7 +749,7 @@ const updateStatus = async (req, res) => {
         await releasePackageStock(packageReservation.taken);
       }
     } else {
-      updatedOrder = await orderModel.findByIdAndUpdate(orderId, { status }, { new: true });
+      updatedOrder = await orderModel.findByIdAndUpdate(orderId, change, { new: true });
     }
 
     // Another request changed the order first; report its current state

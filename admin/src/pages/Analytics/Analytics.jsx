@@ -2,12 +2,11 @@ import React, { useState, useEffect } from "react";
 import "./Analytics.css";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { useNavigate } from "react-router-dom";
+import RecentOrders from "./RecentOrders";
 import { getImageUrl } from "../../assets/assets";
 import { orderMoney, splitPart } from "../../utils/orderMoney";
 
 const Analytics = ({ url }) => {
-  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [currency, setCurrency] = useState("ETB");
   const [loading, setLoading] = useState(true);
@@ -52,6 +51,11 @@ const Analytics = ({ url }) => {
       const [y, m] = key.split("-");
       return { key, label: new Date(Number(y), Number(m) - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" }) };
     });
+
+  // The chosen period in words; empty for all time
+  const periodLabel = timeframe.startsWith("m:")
+    ? monthsWithOrders.find((m) => m.key === timeframe.slice(2))?.label
+    : { today: "Today", week: "Last 7 days", month: "Last 30 days" }[timeframe];
 
   // Filter orders by timeframe
   const filteredOrders = orders.filter((order) => {
@@ -610,85 +614,14 @@ const Analytics = ({ url }) => {
             </div>
           </div>
 
-          {/* Recent Orders Overview */}
-          <div className="analytics-card aura-card recent-orders-card">
-            <div className="card-section-header">
-              <div>
-                <h3 className="section-title">📑 Recent Orders Snapshot</h3>
-                <p className="section-sub">Latest customer orders submitted from the client web app</p>
-              </div>
-              <button
-                type="button"
-                className="btn-view-all-orders"
-                onClick={() => navigate("/orders")}
-              >
-                Go to Live Orders →
-              </button>
-            </div>
-
-            <div className="recent-orders-table-wrapper">
-              <table className="recent-orders-table">
-                <thead>
-                  <tr>
-                    <th>Order #</th>
-                    <th>Buyer</th>
-                    <th>Date</th>
-                    <th>Fulfillment</th>
-                    <th>Items</th>
-                    <th>Total</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredOrders.slice(0, 8).map((order) => {
-                    const totalQty = (order.items || []).reduce((s, i) => s + (i.quantity || 1), 0);
-                    return (
-                      <tr key={order._id} className={order.isUrgent ? "urgent-row" : ""}>
-                        <td>
-                          <div className="order-num-cell">
-                            <strong>{order.orderNumber}</strong>
-                            {order.isUrgent && <span className="urgent-badge-mini">⚡ URGENT</span>}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="buyer-name">{order.customerName}</span>
-                          <span className="buyer-phone">{order.customerPhone}</span>
-                        </td>
-                        <td>{order.deliveryDate || String(order.createdAt || "").split("T")[0] || "Today"}</td>
-                        <td>
-                          <span className={`fulfill-tag ${order.deliveryType === "Pickup" ? "pickup" : "delivery"}`}>
-                            {order.deliveryType === "Pickup" ? "🏬 Pickup" : "🚚 Delivery"}
-                          </span>
-                        </td>
-                        <td>{totalQty} {totalQty === 1 ? "mug" : "mugs"}</td>
-                        <td>
-                          <strong>{order.totalAmount || order.amount} {currency}</strong>
-                          <div className="money-split-line">
-                            {order.status === "Cancelled" ? "Not counted" : paidRemaining(orderMoney(order).paid, orderMoney(order).remaining)}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`status-pill-mini ${order.status.toLowerCase().replace(/[^a-z]/g, "")}`}>
-                            {order.status}
-                          </span>
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn-table-action"
-                            onClick={() => navigate(`/orders/${order._id}`)}
-                          >
-                            View
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          {/* Recent orders, with search and dates */}
+          <RecentOrders
+            orders={orders}
+            periodOrders={filteredOrders}
+            periodLabel={periodLabel}
+            currency={currency}
+            paidRemaining={paidRemaining}
+          />
         </>
       )}
     </div>

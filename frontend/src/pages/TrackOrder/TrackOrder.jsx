@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from "react";
 import "./TrackOrder.css";
+import OrderProgress from "./OrderProgress";
 import { StoreContext } from "../../context/StoreContext";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
@@ -133,6 +134,7 @@ const TrackOrder = () => {
     return status;
   };
 
+  /* Used by the earlier progress tracker
   const getStepActiveIndex = (status) => {
     switch (normalizeStatus(status)) {
       case "Delivered":
@@ -148,6 +150,7 @@ const TrackOrder = () => {
         return 0;
     }
   };
+  */
 
   return (
     <div className="track-order-page fade-in">
@@ -232,7 +235,7 @@ const TrackOrder = () => {
       ) : (
         <div className="tracked-orders-list">
           {orders.map((order) => {
-            const stepIdx = getStepActiveIndex(order.status, order.deliveryType);
+            // const stepIdx = getStepActiveIndex(order.status, order.deliveryType); // earlier progress tracker
             const isPickup = order.deliveryType === "Pickup";
             const totalMugs = order.items?.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0) || 0;
             const countdown = getDeliveryCountdown(order.deliveryDate, order.isUrgent);
@@ -295,7 +298,10 @@ const TrackOrder = () => {
                   </div>
                 </div>
 
-                {/* Progress Tracker Stepper */}
+                {/* Progress line */}
+                <OrderProgress order={order} status={normalizeStatus(order.status)} />
+
+                {/* Earlier progress tracker with emoji circles, replaced by the line above
                 <div className="stepper-progress-wrap">
                   <div className="stepper-steps five-steps">
                     {[
@@ -323,6 +329,7 @@ const TrackOrder = () => {
                     })}
                   </div>
                 </div>
+                */}
 
                 {normalizeStatus(order.status) === "Cancelled" && (
                   <div className="track-cancelled-notice">

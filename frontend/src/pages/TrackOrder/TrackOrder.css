@@ -232,14 +232,20 @@
   font-weight: 700;
 }
 
+/* Same brown as the progress line */
 .status-pill.pending,
 .status-pill.ordered,
 .status-pill.verified,
-.status-pill.completed,
+.status-pill.completed {
+  background: var(--primary);
+  color: #ffffff;
+  border: 1px solid var(--primary);
+}
+
 .status-pill.cancelled {
-  background: #ecfdf5;
-  color: #047857;
-  border: 1px solid #a7f3d0;
+  background: var(--danger);
+  color: #ffffff;
+  border: 1px solid var(--danger);
 }
 
 .track-urgent-pill {
@@ -302,7 +308,7 @@
   font-weight: 800;
 }
 
-/* ── Stepper Progress Bar ── */
+/* ── Stepper Progress Bar: not used now, kept for the commented-out tracker in TrackOrder.jsx (see OrderProgress.css) ── */
 .stepper-progress-wrap {
   background: var(--surface-subtle);
   border-radius: var(--radius-md);

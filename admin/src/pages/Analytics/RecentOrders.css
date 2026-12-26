@@ -1,0 +1,119 @@
+/* Search and dates above the Recent Orders table */
+.recent-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.recent-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.recent-filter.search {
+  flex: 1 1 240px;
+}
+
+.recent-filter > span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.recent-filter input,
+.recent-filter select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.recent-filter input:focus-visible,
+.recent-filter select:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.btn-clear-filters {
+  height: 40px;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-clear-filters:hover {
+  background: var(--surface-hover);
+}
+
+.recent-count {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.date-cell {
+  white-space: nowrap;
+}
+
+.date-cell-time {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.btn-see-all {
+  align-self: center;
+  padding: 0.6rem 1.4rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-see-all:hover {
+  background: var(--primary-light);
+}
+
+/* Keeps the rows short on small screens; the table scrolls sideways */
+.recent-orders-card .recent-orders-table {
+  min-width: 1020px;
+}
+
+@media (max-width: 640px) {
+  .recent-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .recent-filter.search,
+  .recent-filter:nth-child(2),
+  .btn-clear-filters {
+    grid-column: 1 / -1;
+  }
+
+  /* 16px stops iPhones from zooming in when a field is tapped */
+  .recent-filter input,
+  .recent-filter select {
+    height: 44px;
+    font-size: 16px;
+  }
+}

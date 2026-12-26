@@ -99,6 +99,13 @@ const orderSchema = new mongoose.Schema({
     ], 
     default: "Ordered" 
   },
+  // When the order reached each status, shown on the customer's Track Order page (createdAt is the "Ordered" time)
+  statusTimes: {
+    paymentVerified: { type: Date },
+    completed: { type: Date },
+    delivered: { type: Date },
+    cancelled: { type: Date }
+  },
   // Package stock this order took, so cancelling gives back exactly that
   packageStock: [{
     _id: false,
