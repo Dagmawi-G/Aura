@@ -57,6 +57,18 @@ const makeStoreMarkerIcon = () =>
     popupAnchor: [0, -42],
   });
 
+// Weekdays as they are saved: 0 = Sunday ... 6 = Saturday
+const WEEKDAYS = [
+  [1, "Mon", "Mondays"],
+  [2, "Tue", "Tuesdays"],
+  [3, "Wed", "Wednesdays"],
+  [4, "Thu", "Thursdays"],
+  [5, "Fri", "Fridays"],
+  [6, "Sat", "Saturdays"],
+  [0, "Sun", "Sundays"]
+];
+const DEFAULT_DELIVERY_DAYS = [2, 5];
+
 const Settings = ({ url }) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -259,6 +271,16 @@ const Settings = ({ url }) => {
     );
   };
 
+  // ── Delivery Days ──────────────────
+  const deliveryDays = settings.deliveryDays || DEFAULT_DELIVERY_DAYS;
+  const chosenDayNames = WEEKDAYS.filter(([day]) => deliveryDays.includes(day)).map(([, , name]) => name);
+  const handleToggleDay = (day) => {
+    setSettings({
+      ...settings,
+      deliveryDays: deliveryDays.includes(day) ? deliveryDays.filter((d) => d !== day) : [...deliveryDays, day]
+    });
+  };
+
   // ── Delivery Location Handlers ──────────────────
   const handleAddLocation = () => {
     setSettings({
@@ -292,10 +314,15 @@ const Settings = ({ url }) => {
       toast.error("Please give every delivery location a name (or remove the empty one)");
       return;
     }
+    if (deliveryDays.length === 0) {
+      toast.error("Please choose at least one delivery day");
+      return;
+    }
     setSaving(true);
     try {
       const cleanSettings = {
         ...settings,
+        deliveryDays,
         deliveryLocations: (settings.deliveryLocations || []).map((loc) => ({
           ...(loc._id ? { _id: loc._id } : {}),
           name: String(loc.name).trim(),
@@ -522,13 +549,45 @@ const Settings = ({ url }) => {
               </div>
             </div>
 
+            {/* ── Delivery Days ── */}
+            <div className="tiers-section">
+              <div className="tiers-header">
+                <span className="tiers-icon">🗓️</span>
+                <div>
+                  <h3 className="tiers-title">Delivery Days</h3>
+                  <p className="tiers-desc">Tap the days you deliver on. Store pickup stays available every day.</p>
+                </div>
+              </div>
+              <div className="delivery-days" role="group" aria-label="Delivery days">
+                {WEEKDAYS.map(([day, short, name]) => (
+                  <button
+                    key={day}
+                    type="button"
+                    className={`delivery-day ${deliveryDays.includes(day) ? "on" : ""}`}
+                    aria-pressed={deliveryDays.includes(day)}
+                    aria-label={name}
+                    onClick={() => handleToggleDay(day)}
+                  >
+                    {short}
+                  </button>
+                ))}
+              </div>
+              {chosenDayNames.length === 0 ? (
+                <p className="delivery-days-none" role="alert">⚠️ Choose at least one day.</p>
+              ) : (
+                <p className="tiers-desc">
+                  Customers can choose: <strong>{chosenDayNames.length === 7 ? "every day" : chosenDayNames.join(", ")}</strong>. Orders already placed keep their date.
+                </p>
+              )}
+            </div>
+
             {/* ── Delivery Locations (fixed price per location) ── */}
             <div className="tiers-section">
               <div className="tiers-header">
                 <span className="tiers-icon">🚚</span>
                 <div>
                   <h3 className="tiers-title">Delivery Locations</h3>
-                  <p className="tiers-desc">Customers pick one of these at checkout. Delivery runs on Tuesdays and Fridays.</p>
+                  <p className="tiers-desc">Customers pick one of these at checkout.</p>
                 </div>
               </div>
 

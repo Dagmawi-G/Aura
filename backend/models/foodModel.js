@@ -56,6 +56,8 @@ const foodSchema = new mongoose.Schema({
   order: { type: Number, default: 0 },
   hidden: { type: Boolean, default: false },  // hidden from customers (the admin still sees it)
   soldOut: { type: Boolean, default: false }, // shown with a "Sold Out" tag and cannot be ordered
+  // No store pickup: always delivered, free, to a spot the customer marks on the map
+  noPickup: { type: Boolean, default: false },
 }, { timestamps: true });
 
 // Gifts always appear in this order (mug first, kinds added by the admin last)

@@ -1493,3 +1493,32 @@
 }
 .btn-checkout-back:hover:not(:disabled) { background: var(--surface-hover); }
 .btn-checkout-back:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Delivery spot with its Free Delivery tag */
+.delivery-spot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+}
+
+/* The other part of a mixed cart, after the first order */
+.left-in-cart-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem 1rem;
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--accent-light);
+  color: var(--text-main);
+  font-size: 0.9rem;
+}
+
+.left-in-cart-note a {
+  font-weight: 700;
+  color: var(--accent);
+}

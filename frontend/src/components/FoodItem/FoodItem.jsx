@@ -19,6 +19,8 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
         {soldOut && <span className="sold-out-tag">Sold Out</span>}
         {/* A package (several gifts together), not a single item */}
         {contents.length > 1 && <span className="package-tag">🎁 Package</span>}
+        {/* No store pickup: delivery is free */}
+        {product.noPickup && <span className="free-delivery-tag on-photo">🚚 Free Delivery</span>}
         <img
           src={imageSrc}
           alt={product.name}

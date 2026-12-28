@@ -1,4 +1,5 @@
 import settingModel from "../models/settingModel.js";
+import { parseDeliveryDays } from "../utils/schedule.js";
 
 const defaultPaymentMethods = [
   {
@@ -87,19 +88,26 @@ const getSettings = async (req, res) => {
 const updateSettings = async (req, res) => {
   try {
     const { storeName, storeAddress, storeCoordinates, deliveryLocations, deliveryRatePerKm, deliveryTiers, urgentFee, storePhone, prepaymentPerItem, currency, paymentMethods } = req.body;
+    // Not sent: the days stay as they are
+    const deliveryDays = req.body.deliveryDays === undefined ? undefined : parseDeliveryDays(req.body.deliveryDays);
+    if (deliveryDays && deliveryDays.length === 0) {
+      return res.status(400).json({ success: false, message: "Please choose at least one delivery day" });
+    }
     let settings = await settingModel.findOne({});
     if (!settings) {
       settings = new settingModel({
         storeName, storeAddress, storeCoordinates,
         deliveryRatePerKm, deliveryTiers, urgentFee, storePhone, prepaymentPerItem,
         currency, paymentMethods,
-        deliveryLocations: parseDeliveryLocations(deliveryLocations)
+        deliveryLocations: parseDeliveryLocations(deliveryLocations),
+        deliveryDays
       });
     } else {
       if (storeName !== undefined) settings.storeName = storeName;
       if (storeAddress !== undefined) settings.storeAddress = storeAddress;
       if (storeCoordinates !== undefined) settings.storeCoordinates = storeCoordinates;
       if (deliveryLocations !== undefined) settings.deliveryLocations = parseDeliveryLocations(deliveryLocations);
+      if (deliveryDays !== undefined) settings.deliveryDays = deliveryDays;
       if (deliveryRatePerKm !== undefined) settings.deliveryRatePerKm = Number(deliveryRatePerKm);
       if (deliveryTiers !== undefined) {
         settings.deliveryTiers = {

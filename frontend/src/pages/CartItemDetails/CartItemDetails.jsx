@@ -26,6 +26,8 @@ const CartItemDetails = () => {
     settings,
     url,
     clearBuyNow,
+    isFreeDelivery,
+    splitCart
   } = useContext(StoreContext);
 
   // Find targeted cart item
@@ -168,7 +170,8 @@ const CartItemDetails = () => {
       components: (item.components || []).map((c) => (c.type === "mug" ? { ...c, customText: customText.trim() } : c)),
     });
     clearBuyNow();
-    navigate("/order");
+    // In a mixed cart, check out the part this item belongs to
+    navigate(splitCart(cartItems).isMixed ? `/order?items=${isFreeDelivery(item) ? "free" : "other"}` : "/order");
   };
 
   const handleRemove = () => {
@@ -247,7 +250,9 @@ const CartItemDetails = () => {
               */}
               <div className="preview-fulfillment-tag">
                 <span className="tag-icon">🚚</span>
-                <span className="tag-text">Pickup or delivery is chosen at Order & Pay</span>
+                <span className="tag-text">
+                  {isFreeDelivery(item) ? "Free delivery — mark your spot on the map at Order & Pay" : "Pickup or delivery is chosen at Order & Pay"}
+                </span>
               </div>
             </div>
           </div>

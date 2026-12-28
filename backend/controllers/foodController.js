@@ -101,6 +101,7 @@ const addFood = async (req, res) => {
       description: req.body.description || "",
       price: Number(req.body.price),
       prepayment: parsePrepayment(req.body.prepayment),
+      noPickup: isYes(req.body.noPickup),
       category: req.body.category || "General",
       image: uploadedImage || req.file.filename,
       components: resolveStock(parseComponents(req.body.components, await kindsForSaving()) || []),
@@ -114,6 +115,9 @@ const addFood = async (req, res) => {
     res.status(500).json({ success: false, message: "Error adding item: " + error.message });
   }
 };
+
+// A yes / no choice from the admin form (form data arrives as text)
+const isYes = (value) => value === true || value === "true";
 
 // Prepayment for one item: empty means "use the amount in Settings"
 const parsePrepayment = (value) => {
@@ -152,6 +156,7 @@ const updateFood = async (req, res) => {
     food.description = description !== undefined ? description : food.description;
     food.price       = price       ? Number(price) : food.price;
     if (req.body.prepayment !== undefined) food.prepayment = parsePrepayment(req.body.prepayment);
+    if (req.body.noPickup !== undefined) food.noPickup = isYes(req.body.noPickup);
     food.category    = category    || food.category;
     food.stickers    = stickers;
 

@@ -278,6 +278,8 @@ const StoreContextProvider = (props) => {
       customText: itemPayload.customText || "",
       selectedStickers: itemPayload.selectedStickers || [],
       components: itemPayload.components || [],
+      // Used until the products have loaded (see isFreeDelivery)
+      noPickup: Boolean(food_list.find((f) => String(f._id) === String(itemPayload.foodId))?.noPickup),
       // Inherit single shared delivery location for this cart (map delivery, no longer used)
       // deliveryType: activeDelivery.deliveryType,
       // distanceKm: activeDelivery.distanceKm,
@@ -287,6 +289,24 @@ const StoreContextProvider = (props) => {
       // routeDuration: activeDelivery.routeDuration,
     };
   }
+
+  // Packages without store pickup are delivered free to a spot on the map. They are ordered apart from other
+  // items, so a cart holding both kinds is checked out in two orders: "free" and "other".
+  const isFreeDelivery = (item) => {
+    const product = food_list.find((f) => String(f._id) === String(item?.foodId));
+    return Boolean(product ? product.noPickup : item?.noPickup);
+  };
+  const splitCart = (items) => {
+    const free = items.filter(isFreeDelivery);
+    const other = items.filter((item) => !isFreeDelivery(item));
+    return { free, other, isMixed: free.length > 0 && other.length > 0 };
+  };
+
+  // Take out what was just ordered; the rest of the cart stays
+  const removeOrderedItems = (ordered) => {
+    const ids = new Set(ordered.map((item) => item.cartItemId));
+    setCartItems((prev) => prev.filter((item) => !ids.has(item.cartItemId)));
+  };
 
   // Remove item from cart
   const removeFromCart = (cartItemId) => {
@@ -464,6 +484,9 @@ const StoreContextProvider = (props) => {
     clearCartAndSetLocation,
     addCustomizedItemToCart,
     removeFromCart,
+    isFreeDelivery,
+    splitCart,
+    removeOrderedItems,
     updateCartQuantity,
     stockProblem,
     updateCartItem,

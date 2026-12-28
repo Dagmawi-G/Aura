@@ -38,9 +38,10 @@
   - Clicking any item in the cart opens its dedicated details/edit page (`/cart/item/:cartItemId`) so customers can review and update text, stickers, or quantity before checkout.
 - **Pickup or Delivery (chosen at checkout)**:
   - **Store Pickup**: free, any day from tomorrow onwards.
-  - **Delivery**: the customer picks one of the admin's **delivery locations**, each with a fixed price. Delivery runs on **Tuesdays and Fridays** only.
+  - **Delivery**: the customer picks one of the admin's **delivery locations**, each with a fixed price. The admin chooses the **delivery days** in Settings (Tuesday and Friday until changed); they apply to free delivery too.
   - Dates follow Addis Ababa time and are checked again by the server.
-  - The earlier map-based delivery (Leaflet pin, OSRM route, distance tiers) is commented out in the code, not removed.
+  - **Free delivery on the map**: a package whose store pickup the admin removed shows a **Free Delivery** tag. The customer marks a spot in Addis Ababa on the map (tap, search or GPS) and pays nothing for delivery. These packages are ordered apart from other items, so a mixed cart becomes two orders.
+  - The earlier map-based delivery with a price per distance (OSRM route, distance tiers) is commented out in the code, not removed.
 - **Checkout & Ethiopian Payment Workflows (`PlaceOrder`)**:
   - **Ethiopian Phone Validation**: Primary and optional Backup phone inputs strictly accept **9 digits after `0`, `251`, or `+251`** (e.g., `0911223344`, `251911223344`, `+251911223344`).
   - **Prepayment (ቀብድ) & Balance Breakdown**: Automatically computes per-item prepayment due upfront and remaining balance on delivery/pickup.

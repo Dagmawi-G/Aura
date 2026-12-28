@@ -3,13 +3,14 @@ import "./PlaceOrder.css";
 import { StoreContext } from "../../context/StoreContext";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { useNavigate, Link, useLocation } from "react-router-dom";
+import { useNavigate, Link, useLocation, useSearchParams } from "react-router-dom";
 import BankLogo, { getPaymentProviderInfo } from "../../components/BankLogos/BankLogos";
 import { searchAddisPlaces } from "../../utils/geocoding";
 import { sanitizePhoneInput, isValidEthiopianPhone } from "../../utils/phone";
-import { getAvailableDates, describeDate, formatDateLong } from "../../utils/schedule";
+import { getAvailableDates, getDeliveryDays, shortDeliveryDays, deliveryDayNames, describeDate, formatDateLong } from "../../utils/schedule";
 import { describeComponents } from "../../utils/itemTypes";
 import PhotoUpload from "../../components/CustomizeModal/PhotoUpload";
+import DeliveryMap from "../../components/DeliveryMap/DeliveryMap";
 import { trackBeginCheckout, trackPaymentProof, trackPurchase } from "../../utils/analytics";
 
 // Short personalisation summary of a cart / order item, one part per gift in the package
@@ -45,6 +46,9 @@ const PlaceOrder = () => {
     checkoutDraft,
     cartDeliveryInfo,
     clearCart,
+    isFreeDelivery,
+    splitCart,
+    removeOrderedItems,
     getCartSubtotal,
     getCartDeliveryFee,
     getTotalCartAmount,
@@ -53,31 +57,49 @@ const PlaceOrder = () => {
     stockProblem,
     fetchFoodList,
     getDeliveryLocations,
-    settings
+    settings,
+    fetchSettings
   } = useContext(StoreContext);
 
   // Order & Pay from the customise window checks out just that item (it is not in the cart);
   // otherwise the whole cart is checked out.
-  const cartItems = useMemo(() => (buyNowItem ? [buyNowItem] : cartItemsInCart), [buyNowItem, cartItemsInCart]);
+  // const cartItems = useMemo(() => (buyNowItem ? [buyNowItem] : cartItemsInCart), [buyNowItem, cartItemsInCart]);
+  // A cart with both free delivery packages and other items is ordered in two parts, chosen on the cart page (?items=free / other)
+  const [searchParams] = useSearchParams();
+  const cartPart = searchParams.get("items");
+  const { free: freeItems, other: otherItems, isMixed } = splitCart(cartItemsInCart);
+  const freeIds = freeItems.map((item) => item.cartItemId).join();
+  const cartItems = useMemo(() => {
+    if (buyNowItem) return [buyNowItem];
+    if (!isMixed) return cartItemsInCart;
+    return cartPart === "other" ? otherItems : freeItems;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buyNowItem, cartItemsInCart, isMixed, cartPart, freeIds]);
+  // Packages without store pickup: delivered free to a spot the customer marks on the map
+  const freeDelivery = cartItems.length > 0 && cartItems.every(isFreeDelivery);
 
   // What was already filled in, when the customer went back to change the item and returned
   const draft = checkoutDraft.current;
 
   // Pickup or delivery, chosen here for the whole order
-  const [deliveryType, setDeliveryType] = useState(draft.deliveryType || "");
+  const [chosenDeliveryType, setDeliveryType] = useState(draft.chosenDeliveryType || "");
+  const deliveryType = freeDelivery ? "Delivery" : chosenDeliveryType;
   const [deliveryLocationId, setDeliveryLocationId] = useState(draft.deliveryLocationId || "");
   const deliveryLocations = getDeliveryLocations();
   const selectedLocation = deliveryLocations.find((loc) => String(loc._id) === deliveryLocationId) || null;
-  const availableDates = getAvailableDates(deliveryType);
-
+  const deliveryDays = getDeliveryDays(settings); // chosen by the admin
+  const availableDates = getAvailableDates(deliveryType, deliveryDays);
 
   // Customer Information
   const [customerName, setCustomerName] = useState(draft.customerName || "");
   const [customerPhone, setCustomerPhone] = useState(draft.customerPhone || "");
   const [customerSecondaryPhone, setCustomerSecondaryPhone] = useState(draft.customerSecondaryPhone || "");
-  const [deliveryDate, setDeliveryDate] = useState(draft.deliveryDate || "");
-  const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [customerCoordinates, setCustomerCoordinates] = useState(null);
+  const [chosenDate, setDeliveryDate] = useState(draft.deliveryDate || "");
+  // A date kept from before only counts while it is one of the dates offered
+  const deliveryDate = availableDates.includes(chosenDate) ? chosenDate : "";
+  // The spot marked on the map and its name (free delivery)
+  const [deliveryAddress, setDeliveryAddress] = useState(draft.deliveryAddress || "");
+  const [customerCoordinates, setCustomerCoordinates] = useState(draft.customerCoordinates || null);
   const [addressSuggestions, setAddressSuggestions] = useState([]);
   const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
   const addressSearchRef = useRef(null);
@@ -133,16 +155,25 @@ const PlaceOrder = () => {
   // State after successful submission
   const [submittedOrder, setSubmittedOrder] = useState(null);
   const [submittedPaymentStatus, setSubmittedPaymentStatus] = useState("");
+  const [leftInCart, setLeftInCart] = useState(0); // the other part of the cart, still to be ordered
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     checkoutDraft.current = submittedOrder
-      ? {}
+      ? leftInCart > 0
+        ? { customerName, customerPhone, customerSecondaryPhone } // for the second order
+        : {}
       : {
-          deliveryType, deliveryLocationId, customerName, customerPhone, customerSecondaryPhone, deliveryDate,
-          notes, selectedPaymentMethod, selectedPaymentAccount, payerName, paymentProof
+          chosenDeliveryType, deliveryLocationId, customerName, customerPhone, customerSecondaryPhone, deliveryDate,
+          deliveryAddress, customerCoordinates, notes, selectedPaymentMethod, selectedPaymentAccount, payerName, paymentProof
         };
   });
+
+  // A mixed cart opened without choosing a part first (e.g. an old link): choose it on the cart page
+  const mustChoosePart = !buyNowItem && !submittedOrder && isMixed && cartPart !== "free" && cartPart !== "other";
+  useEffect(() => {
+    if (mustChoosePart) navigate("/cart", { replace: true });
+  }, [mustChoosePart, navigate]);
 
   // Count that checkout was opened
   useEffect(() => {
@@ -166,7 +197,7 @@ const PlaceOrder = () => {
   // const subtotal = getCartSubtotal();
   const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
   // const deliveryFee = getCartDeliveryFee();
-  const deliveryFee = deliveryType === "Delivery" ? Number(selectedLocation?.price) || 0 : 0;
+  const deliveryFee = deliveryType === "Delivery" && !freeDelivery ? Number(selectedLocation?.price) || 0 : 0;
   const configuredUrgentFee = settings.urgentFee !== undefined ? settings.urgentFee : 100;
   const urgentFee = isUrgent ? configuredUrgentFee : 0;
   const total = subtotal + deliveryFee + urgentFee;
@@ -245,7 +276,7 @@ const PlaceOrder = () => {
   const handleChooseDeliveryType = (type) => {
     setDeliveryType(type);
     // Keep the chosen date only if it is still allowed for the new choice
-    if (deliveryDate && !getAvailableDates(type).includes(deliveryDate)) {
+    if (deliveryDate && !getAvailableDates(type, deliveryDays).includes(deliveryDate)) {
       setDeliveryDate("");
     }
   };
@@ -310,9 +341,10 @@ const PlaceOrder = () => {
     }
   };
 
-  // Check the stock when checkout opens, before the customer pays
+  // Check the stock and the delivery days when checkout opens, before the customer pays
   useEffect(() => {
     fetchFoodList();
+    fetchSettings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const stockMessage = stockProblem(cartItems);
@@ -354,7 +386,11 @@ const PlaceOrder = () => {
       return failOrder("Please choose Store Pickup or Delivery.", "co-fulfillment");
     }
 
-    if (deliveryType === "Delivery" && !selectedLocation) {
+    if (freeDelivery && !customerCoordinates) {
+      return failOrder("Please mark your delivery spot on the map.", "co-map");
+    }
+
+    if (deliveryType === "Delivery" && !freeDelivery && !selectedLocation) {
       return failOrder("Please choose your delivery location.", "co-location");
     }
 
@@ -396,8 +432,10 @@ const PlaceOrder = () => {
         customerEmail: "",
         deliveryType,
         deliveryDate,
-        deliveryLocationId: deliveryType === "Delivery" ? deliveryLocationId : "",
-        deliveryAddress: deliveryType === "Delivery" ? deliveryAddress.trim() : "",
+        deliveryLocationId: deliveryType === "Delivery" && !freeDelivery ? deliveryLocationId : "",
+        // deliveryAddress: deliveryType === "Delivery" ? deliveryAddress.trim() : "",
+        deliveryAddress: freeDelivery ? deliveryAddress.trim() : "",
+        customerCoordinates: freeDelivery ? customerCoordinates : undefined,
         // customerCoordinates: coords && coords.lat && coords.lng ? coords : undefined,
         // distanceKm: cartDeliveryInfo?.distanceKm || cartItems[0]?.distanceKm || 0,
         // isUrgent,
@@ -418,7 +456,10 @@ const PlaceOrder = () => {
         }
         // A buy-now order leaves the cart untouched
         if (buyNowItem) clearBuyNow();
-        else clearCart();
+        else if (isMixed) {
+          setLeftInCart(cartItemsInCart.length - cartItems.length);
+          removeOrderedItems(cartItems);
+        } else clearCart();
         toast.success(res.data.message || "Order placed successfully!");
         fetchFoodList(); // the stock went down
       } else {
@@ -427,6 +468,7 @@ const PlaceOrder = () => {
     } catch (err) {
       console.error(err);
       // toast.error(err.response?.data?.message || "Error submitting order");
+      if (err.response) fetchSettings(); // the store may have changed its delivery days or places since the page opened
       failOrder(
         err.response?.data?.message ||
           (err.response
@@ -503,6 +545,8 @@ const PlaceOrder = () => {
               <strong className="meta-val">
                 {submittedOrder.deliveryType === "Pickup"
                   ? "🏬 Store Pickup"
+                  : submittedOrder.freeDelivery
+                  ? `🚚 Free delivery — ${submittedOrder.deliveryAddress}`
                   : `🚚 Delivery${submittedOrder.deliveryLocation?.name ? ` — ${submittedOrder.deliveryLocation.name}` : ""}`}
               </strong>
             </div>
@@ -561,6 +605,14 @@ const PlaceOrder = () => {
             )}
           </div>
         </div>
+
+        {/* The other part of a mixed cart */}
+        {leftInCart > 0 && (
+          <div className="left-in-cart-note">
+            <span>🛍️ You still have {leftInCart} {leftInCart === 1 ? "item" : "items"} in your cart to order.</span>
+            <Link to="/cart">Order {leftInCart === 1 ? "it" : "them"} now →</Link>
+          </div>
+        )}
 
         <div className="success-actions-row">
           <Link
@@ -667,7 +719,27 @@ const PlaceOrder = () => {
                 </div>
               </div>
 
+              {/* 📍 No store pickup: free delivery to a spot on the map */}
+              {freeDelivery && (
+                <div className="form-group" id="co-map">
+                  <div className="delivery-spot-head">
+                    <label className="form-label">📍 Your Delivery Spot <span className="label-req">*</span></label>
+                    <span className="free-delivery-tag">🚚 Free Delivery</span>
+                  </div>
+                  <span className="field-hint">
+                    {cartItems.length === 1 ? "This item is" : "These items are"} delivered to you at no extra cost, anywhere in Addis Ababa. Store pickup is not available.
+                  </span>
+                  <DeliveryMap
+                    spot={customerCoordinates}
+                    address={deliveryAddress}
+                    onSpotChange={setCustomerCoordinates}
+                    onAddressChange={setDeliveryAddress}
+                  />
+                </div>
+              )}
+
               {/* 🏬 Pickup or 🚚 Delivery for the whole order */}
+              {!freeDelivery && (
               <div className="form-group" id="co-fulfillment">
                 <label className="form-label">How would you like to get your order? <span className="label-req">*</span></label>
                 <div className="fulfillment-choice-row">
@@ -690,11 +762,12 @@ const PlaceOrder = () => {
                     <span className="fulfillment-choice-icon">🚚</span>
                     <span className="fulfillment-choice-title">Delivery</span>
                     <span className="fulfillment-choice-sub">
-                      {deliveryLocations.length === 0 ? "Not available right now" : "Tuesdays & Fridays"}
+                      {deliveryLocations.length === 0 ? "Not available right now" : shortDeliveryDays(deliveryDays)}
                     </span>
                   </button>
                 </div>
               </div>
+              )}
 
               {deliveryType === "Pickup" && (
                 <div className="pickup-address-note">
@@ -702,7 +775,7 @@ const PlaceOrder = () => {
                 </div>
               )}
 
-              {deliveryType === "Delivery" && (
+              {deliveryType === "Delivery" && !freeDelivery && (
                 <>
                   <div className="form-group" id="co-location">
                     <label className="form-label">Delivery Location <span className="label-req">*</span></label>
@@ -764,7 +837,22 @@ const PlaceOrder = () => {
                     {deliveryType === "Pickup" ? (
                       <>Pickup is available from <strong>tomorrow</strong> onwards.</>
                     ) : (
-                      <>We deliver on <strong>Tuesdays</strong> and <strong>Fridays</strong>.</>
+                      deliveryDays.length === 0 ? (
+                        "Loading the delivery days…"
+                      ) : deliveryDays.length === 7 ? (
+                        <>We deliver <strong>every day</strong>.</>
+                      ) : (
+                        <>
+                          We deliver on{" "}
+                          {deliveryDayNames(deliveryDays).map((name, i, all) => (
+                            <React.Fragment key={name}>
+                              {i > 0 && (i === all.length - 1 ? " and " : ", ")}
+                              <strong>{name}</strong>
+                            </React.Fragment>
+                          ))}
+                          .
+                        </>
+                      )
                     )}
                   </span>
                 </div>
@@ -1064,7 +1152,15 @@ const PlaceOrder = () => {
                     ? `Delivery Fee${selectedLocation ? ` (${selectedLocation.name})` : ""}:`
                     : deliveryType === "Pickup" ? "Store Pickup:" : "Delivery Fee:"}
                 </span>
-                <span>{deliveryFee > 0 ? `${deliveryFee} ${settings.currency}` : "0 " + settings.currency}</span>
+                <span>
+                  {freeDelivery ? (
+                    <span className="free-delivery-tag">Free</span>
+                  ) : deliveryFee > 0 ? (
+                    `${deliveryFee} ${settings.currency}`
+                  ) : (
+                    "0 " + settings.currency
+                  )}
+                </span>
               </div>
               {isUrgent && (
                 <div className="total-detail-line urgent-fee-line">

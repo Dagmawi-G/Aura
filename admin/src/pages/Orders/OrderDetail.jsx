@@ -349,7 +349,7 @@ const OrderDetail = ({ url }) => {
                 )}
                 <div className="metric-row">
                   <span className="metric-label">Delivery Fee</span>
-                  <span className="metric-val highlight-fee">{order.deliveryFee} {currency}</span>
+                  <span className="metric-val highlight-fee">{order.freeDelivery ? "Free delivery" : `${order.deliveryFee} ${currency}`}</span>
                 </div>
                 {order.deliveryAddress && !hasMapRoute && (
                   <div className="metric-row address-row">
@@ -775,7 +775,7 @@ const OrderDetail = ({ url }) => {
               {order.deliveryType === "Delivery" && (
                 <div className="summary-line">
                   <span>Delivery Charge:</span>
-                  <span>{order.deliveryFee} {currency}</span>
+                  <span>{order.freeDelivery ? "Free" : `${order.deliveryFee} ${currency}`}</span>
                 </div>
               )}
               {order.isUrgent && (

@@ -193,7 +193,8 @@ export async function reverseGeocodeCoordinates(lat, lng) {
 }
 
 // Search places in Addis Ababa (local curated search + live Nominatim OSM search)
-export async function searchAddisPlaces(query) {
+// online: false looks only in the built-in places. OpenStreetMap does not allow a search on every key press.
+export async function searchAddisPlaces(query, { online = true } = {}) {
   const q = (query || "").trim().toLowerCase();
   if (!q) return [];
 
@@ -213,7 +214,7 @@ export async function searchAddisPlaces(query) {
   }));
 
   // 2. If short query or offline, return local matches right away
-  if (q.length < 3) {
+  if (!online || q.length < 3) {
     return localMatches.slice(0, 6);
   }
 

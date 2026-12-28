@@ -78,6 +78,8 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
   // The store-wide prepayment from Settings, shown as the default
   const [defaultPrepayment, setDefaultPrepayment] = useState(500);
   const [description, setDescription] = useState("");
+  // No store pickup: customers mark a spot on the map and delivery is free
+  const [noPickup, setNoPickup] = useState(false);
   const [image, setImage] = useState(null);          // new file upload (null = keep existing)
   const [imagePreview, setImagePreview] = useState("");
   const [loading, setLoading] = useState(false);
@@ -179,6 +181,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
         setPrice(String(editItem.price || ""));
         setPrepayment(editItem.prepayment != null ? String(editItem.prepayment) : "");
         setDescription(editItem.description || "");
+        setNoPickup(Boolean(editItem.noPickup));
         setSelectedStickers(editItem.stickers || []);
         setComponents(
           componentsOf(editItem).map((c) => ({
@@ -207,6 +210,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
         setPrice("");
         setPrepayment("");
         setDescription("");
+        setNoPickup(false);
         setSelectedStickers([]);
         setComponents([{ type: "mug" }]);
         setItemKind("package");
@@ -465,6 +469,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
       formData.append("price", price);
       formData.append("prepayment", prepayment === "" ? "" : String(Math.max(0, Number(prepayment) || 0)));
       formData.append("description", description);
+      formData.append("noPickup", String(noPickup));
       formData.append("components", JSON.stringify(cleanComponents));
       formData.append("stickers", JSON.stringify(hasMug ? selectedStickers : []));
 
@@ -703,6 +708,15 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
+
+              {/* Store pickup, or free delivery only */}
+              <label className={`no-pickup-option ${noPickup ? "on" : ""}`}>
+                <input type="checkbox" checked={noPickup} onChange={(e) => setNoPickup(e.target.checked)} />
+                <span>
+                  <strong>🚚 Remove store pickup (free delivery)</strong>
+                  <small>Customers mark their spot on the map and pay nothing for delivery. Include your delivery cost in the price.</small>
+                </span>
+              </label>
             </div>
           </div>
 

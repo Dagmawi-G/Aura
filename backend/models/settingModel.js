@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { DEFAULT_DELIVERY_DAYS } from "../utils/schedule.js";
 
 const paymentMethodSchema = new mongoose.Schema({
   provider: { type: String, required: true }, // e.g. Telebirr, CBE, Bank of Abyssinia
@@ -25,6 +26,8 @@ const settingSchema = new mongoose.Schema({
   },
   // Delivery is priced by the location the customer picks at checkout
   deliveryLocations: [deliveryLocationSchema],
+  // Weekdays the store delivers on (0 = Sunday ... 6 = Saturday)
+  deliveryDays: { type: [Number], default: () => [...DEFAULT_DELIVERY_DAYS] },
   // Legacy field kept for backward compatibility
   deliveryRatePerKm: { type: Number, default: 25 },
   // Tiered delivery fees (no longer used for new orders; kept for the commented-out map delivery) (4 categories: <5km, 5-10km, 10-15km, >15km)

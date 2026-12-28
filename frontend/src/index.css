@@ -185,3 +185,17 @@ div:has(> .app) {
   display: flex;
   flex-direction: column;
 }
+
+/* "Free Delivery" tag, for packages without store pickup */
+.free-delivery-tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--success);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}

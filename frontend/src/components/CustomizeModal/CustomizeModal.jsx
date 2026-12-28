@@ -1739,6 +1739,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
           <OrderPreview
             item={previewItem}
             giftPhotos={Object.fromEntries(components.filter((c) => c.image).map((c) => [c.type, c.image]))}
+            freeDelivery={Boolean(product.noPickup)}
             url={url}
             currency={settings.currency}
             onEdit={() => setPreviewItem(null)}

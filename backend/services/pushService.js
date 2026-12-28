@@ -38,8 +38,10 @@ export const savePushSubscription = async (subscription, adminName = "Admin") =>
 const fulfillmentText = (order) => {
   if (!order.deliveryType || !order.deliveryDate) return "";
   if (order.deliveryType === "Pickup") return ` • Pickup on ${order.deliveryDate}`;
-  const place = order.deliveryLocation?.name ? ` to ${order.deliveryLocation.name}` : "";
-  return ` • Delivery${place} on ${order.deliveryDate}`;
+  // A fixed delivery location, or the spot marked on the map for free delivery
+  const where = order.deliveryLocation?.name || (order.freeDelivery ? String(order.deliveryAddress || "").slice(0, 60) : "");
+  const place = where ? ` to ${where}` : "";
+  return ` • ${order.freeDelivery ? "Free delivery" : "Delivery"}${place} on ${order.deliveryDate}`;
 };
 
 export const notifyAdminsOfOrder = async (order) => {

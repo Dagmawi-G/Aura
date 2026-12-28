@@ -568,3 +568,19 @@
   font-size: 0.82rem;
   font-weight: 600;
 }
+
+/* Free delivery packages are ordered apart from the other items */
+.cart-two-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.cart-two-orders p {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--accent-light);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-main);
+}

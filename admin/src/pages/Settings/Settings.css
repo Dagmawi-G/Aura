@@ -687,3 +687,34 @@ input:checked + .slider:before {
 .location-price > .tier-input {
   max-width: none;
 }
+
+/* Delivery days */
+.delivery-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.delivery-day {
+  min-height: 42px;
+  padding: 0;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.delivery-day.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.delivery-days-none {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--danger);
+}

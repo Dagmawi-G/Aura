@@ -890,3 +890,9 @@
 
 /* Cards in a row share one height: any spare space goes below the details, so the buttons line up */
 .product-card-body .product-reorder-bar { margin-top: auto; }
+
+/* Package without store pickup */
+.product-type-badge.free-delivery-badge {
+  background: var(--primary);
+  color: #ffffff;
+}

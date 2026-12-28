@@ -9,11 +9,12 @@ import { componentInfo, formatInitials, swatchColor, MUG_NAME_FEE, mugNameFee } 
  * Props:
  *   item        — the cart item about to be added (name, image, basePrice, price, components, ...)
  *   giftPhotos  — { mug: image, mirror: image } photos the admin set for the package
+ *   freeDelivery — no store pickup: delivered free to a spot on the map
  *   url, currency
  *   onEdit      — back to customising
  *   onConfirm   — add to cart and go to Order & Pay
  */
-const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm }) => {
+const OrderPreview = ({ item, giftPhotos = {}, freeDelivery = false, url, currency, onEdit, onConfirm }) => {
   // Everything that adds to the price: chosen options and optional extras
   const extras = (item.components || [])
     .flatMap((c) => [c.selectedOption, ...(c.selectedExtras || [])].map((o) => ({ ...o, key: `${c.type}-${o?.id}` })))
@@ -130,7 +131,11 @@ const OrderPreview = ({ item, giftPhotos = {}, url, currency, onEdit, onConfirm 
                 {item.price * item.quantity} {currency}
               </span>
             </div>
-            <p className="order-preview-note">🚚 Pickup or delivery and the prepayment (ቀብድ) are chosen on the next page.</p>
+            <p className="order-preview-note">
+              {freeDelivery
+                ? "🚚 Delivery is free. Mark your spot on the map and pay the prepayment (ቀብድ) on the next page."
+                : "🚚 Pickup or delivery and the prepayment (ቀብድ) are chosen on the next page."}
+            </p>
           </div>
         </div>
 

@@ -14,7 +14,9 @@ const orderSchema = new mongoose.Schema({
     name: { type: String, default: "" },
     price: { type: Number, default: 0 }
   },
-  // Map-based fields below come from orders placed before delivery locations
+  // Packages without store pickup: delivered free to the spot marked on the map (customerCoordinates)
+  freeDelivery: { type: Boolean, default: false },
+  // The spot marked on the map (free delivery orders, and orders placed before delivery locations)
   customerCoordinates: {
     lat: { type: Number, default: 0 },
     lng: { type: Number, default: 0 }

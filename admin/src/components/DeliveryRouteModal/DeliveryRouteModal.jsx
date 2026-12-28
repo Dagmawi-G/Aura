@@ -278,7 +278,7 @@ const DeliveryRouteModal = ({ order, isOpen, onClose, url }) => {
               {routeInfo?.durationMin && <span className="duration-tag"> (~{routeInfo.durationMin} mins drive)</span>}
             </strong>
             <span className="route-fee-sub">
-              Delivery Fee: {order.deliveryFee || 0} ETB
+              Delivery Fee: {order.freeDelivery ? "Free" : `${order.deliveryFee || 0} ETB`}
             </span>
           </div>
         </div>

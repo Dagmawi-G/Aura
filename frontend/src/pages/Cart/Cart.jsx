@@ -12,6 +12,8 @@ const Cart = () => {
     removeFromCart,
     updateCartQuantity,
     stockProblem,
+    isFreeDelivery,
+    splitCart,
     getCartSubtotal,
     getCartDeliveryFee,
     getTotalCartAmount,
@@ -24,6 +26,15 @@ const Cart = () => {
   const subtotal = getCartSubtotal();
   const deliveryFee = getCartDeliveryFee();
   const total = getTotalCartAmount();
+
+  // Free delivery packages are ordered apart from the other items
+  const { free: freeItems, other: otherItems, isMixed } = splitCart(cartItems);
+  const allFree = freeItems.length > 0 && !isMixed;
+  const sumOf = (items) => items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const goToCheckout = (part = "") => {
+    clearBuyNow();
+    navigate(part ? `/order?items=${part}` : "/order");
+  };
 
   if (cartItems.length === 0) {
     return (
@@ -45,7 +56,12 @@ const Cart = () => {
       <div className="cart-page-header">
         <h1 className="page-heading">Your Custom Order Cart</h1>
         <p className="page-subheading">
-          Review your items and personalisation. Pickup or delivery is chosen at checkout.
+          Review your items and personalisation.{" "}
+          {allFree
+            ? "Delivery is free: mark your spot on the map at checkout."
+            : isMixed
+            ? "Free delivery items are ordered apart from your other items."
+            : "Pickup or delivery is chosen at checkout."}
         </p>
       </div>
 
@@ -157,6 +173,8 @@ const Cart = () => {
                     ✕
                   </button>
                 </div>
+
+                {isFreeDelivery(item) && <span className="free-delivery-tag">🚚 Free Delivery</span>}
 
                 {/* Gift personalisation, one line per gift in the package */}
                 {describeComponents(item).map((line, li) => (
@@ -270,31 +288,46 @@ const Cart = () => {
                 <span className="summary-label">Delivery:</span>
                 <span className="summary-value">
                   {/* {deliveryFee > 0 ? `${deliveryFee} ${settings.currency}` : "Free (or Pickup)"} */}
-                  Pickup (free) or delivery — choose at checkout
+                  {allFree ? (
+                    <span className="free-delivery-tag">Free</span>
+                  ) : isMixed ? (
+                    "Set for each order"
+                  ) : (
+                    "Pickup (free) or delivery — choose at checkout"
+                  )}
                 </span>
               </div>
 
               <div className="summary-divider"></div>
 
               <div className="summary-row total-row">
-                <span className="summary-label">Total (before delivery):</span>
+                <span className="summary-label">{allFree ? "Total:" : "Total (before delivery):"}</span>
                 <span className="summary-value total-val">
                   {total} {settings.currency}
                 </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              className="btn-proceed-payment"
-              onClick={() => {
-                clearBuyNow();
-                navigate("/order");
-              }}
-            >
-              <span>Proceed to Payment</span>
-              <span className="arrow-icon">→</span>
-            </button>
+            {isMixed ? (
+              <div className="cart-two-orders">
+                <p>
+                  🚚 Items with <strong>free delivery</strong> are ordered on their own. Please place two orders, each with its own payment.
+                </p>
+                <button type="button" className="btn-proceed-payment" onClick={() => goToCheckout("free")}>
+                  <span>Free delivery items ({freeItems.length}) • {sumOf(freeItems)} {settings.currency}</span>
+                  <span className="arrow-icon">→</span>
+                </button>
+                <button type="button" className="btn-proceed-payment" onClick={() => goToCheckout("other")}>
+                  <span>Other items ({otherItems.length}) • {sumOf(otherItems)} {settings.currency}</span>
+                  <span className="arrow-icon">→</span>
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="btn-proceed-payment" onClick={() => goToCheckout()}>
+                <span>Proceed to Payment</span>
+                <span className="arrow-icon">→</span>
+              </button>
+            )}
 
             <div className="guest-security-note">
               <span className="shield-icon">🛡️</span>

@@ -9,6 +9,7 @@ import { verifyOrderPayment, verifierProviderFor } from "../config/paymentVerifi
 import { isOwnCustomerDesign, isOwnPaymentProof, hashPaymentProof } from "./uploadController.js";
 import { textProblem, textRuleOf } from "../utils/giftText.js";
 import { checkFulfillmentDate, isValidDateString } from "../utils/schedule.js";
+import { isInsideDeliveryArea, parseSpot } from "../utils/deliveryArea.js";
 
 // Orders are only accepted while the database is reachable, so a paid order can never be lost in memory
 const requireDb = (req, res, next) => {
@@ -314,6 +315,7 @@ const buildPricedItems = async (rawItems) => {
       basePrice: product.price,
       // Prepayment for one of this item (null = the store-wide amount)
       prepayment: product.prepayment ?? null,
+      noPickup: Boolean(product.noPickup),
       quantity,
       image: product.image,
       components: custom.components,
@@ -428,7 +430,8 @@ const submitGuestOrder = async (req, res) => {
     const isUrgent = false;
 
     const deliveryDate = String(req.body.deliveryDate || "").trim();
-    const dateError = checkFulfillmentDate(deliveryType, deliveryDate);
+    const settings = (await settingModel.findOne({})) || new settingModel();
+    const dateError = checkFulfillmentDate(deliveryType, deliveryDate, settings.deliveryDays);
     if (dateError) {
       return rejectOrder(req, res, dateError);
     }
@@ -440,11 +443,30 @@ const submitGuestOrder = async (req, res) => {
     }
     const items = priced.items;
 
-    const settings = (await settingModel.findOne({})) || new settingModel();
+    // Packages without store pickup are always delivered, free, to the spot the customer marked on the map.
+    // They are ordered apart from items that have store pickup and paid delivery.
+    const freeDelivery = items.some((itm) => itm.noPickup);
+    let deliverySpot = null;
+    if (freeDelivery) {
+      const free = items.find((itm) => itm.noPickup);
+      if (items.some((itm) => !itm.noPickup)) {
+        return rejectOrder(req, res, `"${free.name}" comes with free delivery and is ordered on its own. Please order it separately from your other items.`);
+      }
+      if (deliveryType === "Pickup") {
+        return rejectOrder(req, res, `Store pickup is not available for "${free.name}". It is delivered to you for free.`);
+      }
+      deliverySpot = parseSpot(req.body.customerCoordinates);
+      if (!deliverySpot) {
+        return rejectOrder(req, res, "Please mark your delivery spot on the map. If you don't see the map, refresh the page.");
+      }
+      if (!isInsideDeliveryArea(deliverySpot)) {
+        return rejectOrder(req, res, "We only deliver inside Addis Ababa. Please choose a spot in the city.");
+      }
+    }
 
-    // Delivery is priced by the location the customer picked
+    // Delivery is priced by the location the customer picked (free delivery has no location, only a spot on the map)
     let deliveryLocation = { id: "", name: "", price: 0 };
-    if (deliveryType === "Delivery") {
+    if (deliveryType === "Delivery" && !freeDelivery) {
       const location = (settings.deliveryLocations || []).find(
         (loc) => loc.active !== false && String(loc._id) === String(req.body.deliveryLocationId || "")
       );
@@ -508,9 +530,12 @@ const submitGuestOrder = async (req, res) => {
 
     let newOrder;
     try {
+      const deliveryAddress = deliveryType === "Delivery" ? String(req.body.deliveryAddress || "").trim().slice(0, 300) : "";
 
       let customerCoordinates = { lat: 0, lng: 0 };
-      if (req.body.customerCoordinates) {
+      if (deliverySpot) {
+        customerCoordinates = deliverySpot;
+      } else if (req.body.customerCoordinates) {
         try {
           customerCoordinates = typeof req.body.customerCoordinates === "string" 
             ? JSON.parse(req.body.customerCoordinates) 
@@ -541,8 +566,9 @@ const submitGuestOrder = async (req, res) => {
         secondaryPhone: cleanSecondaryPhone,
         customerEmail: req.body.customerEmail || "",
         deliveryType: deliveryType,
-        deliveryAddress: deliveryType === "Delivery" ? String(req.body.deliveryAddress || "").trim().slice(0, 300) : "",
+        deliveryAddress: deliveryAddress || (freeDelivery ? "Marked on the map" : ""),
         deliveryLocation: deliveryLocation,
+        freeDelivery: freeDelivery,
         customerCoordinates: customerCoordinates,
         distanceKm: distanceKm,
         deliveryFee: deliveryFee,
@@ -803,7 +829,12 @@ const trackOrder = async (req, res) => {
       return res.status(404).json({ success: false, message: "No orders found matching your search" });
     }
 
-    res.json({ success: true, data: orders });
+    // Anyone who knows the phone number can see this, so the customer's exact spot is left out (the admin has it)
+    const visible = orders.map((order) => {
+      const { customerCoordinates, ...rest } = order.toJSON();
+      return rest.freeDelivery ? { ...rest, deliveryAddress: "" } : rest;
+    });
+    res.json({ success: true, data: visible });
   } catch (error) {
     console.error("Error tracking order:", error);
     res.status(500).json({ success: false, message: "Error tracking order" });

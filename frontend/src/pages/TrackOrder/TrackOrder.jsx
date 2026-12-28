@@ -358,6 +358,7 @@ const TrackOrder = () => {
                       )}
                       {order.deliveryType === "Delivery" && (
                         <>
+                          {order.freeDelivery && <p><strong>Location:</strong> 📍 The spot you marked on the map</p>}
                           {order.deliveryLocation?.name && (
                             <p><strong>Location:</strong> 📍 {order.deliveryLocation.name}</p>
                           )}
@@ -401,7 +402,7 @@ const TrackOrder = () => {
                       <h4 className="details-col-title">💳 Payment Summary</h4>
                       <p><strong>Method:</strong> {order.paymentMethod}</p>
                       <p><strong>Items Subtotal:</strong> {order.subtotal} {settings.currency}</p>
-                      <p><strong>Delivery Fee:</strong> {order.deliveryFee} {settings.currency}</p>
+                      <p><strong>Delivery Fee:</strong> {order.freeDelivery ? "Free" : `${order.deliveryFee} ${settings.currency}`}</p>
                       <p className="total-highlight">
                         <strong>Total:</strong> {order.totalAmount} {settings.currency}
                       </p>

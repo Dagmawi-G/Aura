@@ -405,6 +405,7 @@ const List = ({ url }) => {
                       </span>
                     </div>
                     <span className="product-type-badge">{componentsLabel(item)}</span>
+                    {item.noPickup && <span className="product-type-badge free-delivery-badge">🚚 Free delivery • no pickup</span>}
 
                     {/* Quantity left of each gift in a package */}
                     {componentsOf(item).length > 1 && stockChips(item).length > 0 && (
