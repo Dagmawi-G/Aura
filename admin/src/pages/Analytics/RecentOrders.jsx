@@ -40,16 +40,17 @@ const matchesText = (order, text) => {
   );
 };
 
-// Recent orders on the Analytics page: the first 10, all of them on request, with a search by name and dates.
-// orders are all orders (newest first); periodOrders are the ones in the period chosen at the top of the page.
-const RecentOrders = ({ orders, periodOrders, periodLabel, currency, paidRemaining }) => {
+// Recent orders on the Analytics page: the first 10, all of them on request, with a search by name.
+// periodOrders are the ones in the period chosen at the top of the page, newest first.
+const RecentOrders = ({ /* orders, */ periodOrders, periodLabel, currency, paidRemaining }) => {
   const navigate = useNavigate();
   // Kept in the address, so going back from an order's details returns to the same search
   const [params, setParams] = useSearchParams();
   const text = params.get("q") || "";
-  const by = params.get("by") === "due" ? "due" : "ordered";
-  const from = params.get("from") || "";
-  const to = params.get("to") || "";
+  // Date filter (removed from the page)
+  // const by = params.get("by") === "due" ? "due" : "ordered";
+  // const from = params.get("from") || "";
+  // const to = params.get("to") || "";
   const showAll = params.get("all") === "1";
 
   const change = (values) => {
@@ -59,23 +60,24 @@ const RecentOrders = ({ orders, periodOrders, periodLabel, currency, paidRemaini
   };
 
   // Dates chosen here replace the period at the top, so the two cannot contradict each other
-  const hasDates = Boolean(from || to);
-  const [start, end] = from && to && from > to ? [to, from] : [from, to];
-  const found = (hasDates ? orders : periodOrders).filter((order) => {
-    if (!matchesText(order, text.trim())) return false;
-    if (!hasDates) return true;
-    const day = by === "due" ? dueDay(order) : orderedDay(order);
-    return Boolean(day) && (!start || day >= start) && (!end || day <= end);
-  });
+  // const hasDates = Boolean(from || to);
+  // const [start, end] = from && to && from > to ? [to, from] : [from, to];
+  // const found = (hasDates ? orders : periodOrders).filter((order) => {
+  //   if (!matchesText(order, text.trim())) return false;
+  //   if (!hasDates) return true;
+  //   const day = by === "due" ? dueDay(order) : orderedDay(order);
+  //   return Boolean(day) && (!start || day >= start) && (!end || day <= end);
+  // });
+  const found = periodOrders.filter((order) => matchesText(order, text.trim()));
   const shown = showAll ? found : found.slice(0, FIRST_ORDERS);
-  const isFiltering = Boolean(text.trim()) || hasDates;
+  // const isFiltering = Boolean(text.trim()) || hasDates;
 
-  const describeDates = () => {
-    const what = by === "due" ? "due" : "ordered";
-    if (start && end) return start === end ? `${what} on ${showDay(start)}` : `${what} ${showDay(start)} – ${showDay(end)}`;
-    return start ? `${what} from ${showDay(start)}` : `${what} up to ${showDay(end)}`;
-  };
-  const scope = hasDates ? describeDates() : periodLabel;
+  // const describeDates = () => {
+  //   const what = by === "due" ? "due" : "ordered";
+  //   if (start && end) return start === end ? `${what} on ${showDay(start)}` : `${what} ${showDay(start)} – ${showDay(end)}`;
+  //   return start ? `${what} from ${showDay(start)}` : `${what} up to ${showDay(end)}`;
+  // };
+  // const scope = hasDates ? describeDates() : periodLabel;
 
   return (
     <div className="analytics-card aura-card recent-orders-card">
@@ -99,6 +101,7 @@ const RecentOrders = ({ orders, periodOrders, periodLabel, currency, paidRemaini
             placeholder="Name, phone or order number"
           />
         </label>
+        {/* Date filter (removed from the page)
         <label className="recent-filter">
           <span>Filter by</span>
           <select value={by} onChange={(e) => change({ by: e.target.value === "due" ? "due" : "" })}>
@@ -119,13 +122,14 @@ const RecentOrders = ({ orders, periodOrders, periodLabel, currency, paidRemaini
             ✕ Clear
           </button>
         )}
+        */}
       </div>
 
       <p className="recent-count" role="status">
         {found.length === 0
           ? "No orders found"
           : `Showing ${shown.length} of ${found.length} ${found.length === 1 ? "order" : "orders"}`}
-        {scope && ` · ${scope}`}
+        {periodLabel && ` · ${periodLabel}`}
       </p>
 
       {found.length > 0 && (

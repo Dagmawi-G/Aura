@@ -614,9 +614,9 @@ const Analytics = ({ url }) => {
             </div>
           </div>
 
-          {/* Recent orders, with search and dates */}
+          {/* Recent orders, with search */}
           <RecentOrders
-            orders={orders}
+            // orders={orders} (only needed by the removed date filter)
             periodOrders={filteredOrders}
             periodLabel={periodLabel}
             currency={currency}
