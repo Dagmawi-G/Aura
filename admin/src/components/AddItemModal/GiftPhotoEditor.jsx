@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { toast } from "react-toastify";
 import { prepareImage, postUploadWithRetry, uploadErrorMessage } from "../../utils/imageUpload";
-import { getImageUrl } from "../../assets/assets";
+import { getImageUrl, PHOTO_SIZE } from "../../assets/assets";
 
 /**
  * Photo of one gift in a package (mug, mirror), uploaded by the admin and shown to customers.
@@ -49,7 +49,7 @@ const GiftPhotoEditor = ({ title, value, onChange, url, required = true }) => {
           {uploading ? (
             <span className="option-photo-empty">…</span>
           ) : value ? (
-            <img src={getImageUrl(value, url)} alt={title} />
+            <img src={getImageUrl(value, url, PHOTO_SIZE.small)} alt={title} />
           ) : (
             <span className="option-photo-empty">📷</span>
           )}

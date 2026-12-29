@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { toast } from "react-toastify";
 import { prepareImage, postUploadWithRetry, uploadErrorMessage } from "../../utils/imageUpload";
-import { getImageUrl } from "../../assets/assets";
+import { getImageUrl, PHOTO_SIZE } from "../../assets/assets";
 
 /**
  * Editable list of choices for an item: colours, chocolate types or wines.
@@ -103,7 +103,7 @@ const OptionEditor = ({
                   {uploadingIndex === index ? (
                     <span className="option-photo-empty">…</span>
                   ) : opt.image ? (
-                    <img src={getImageUrl(opt.image, url)} alt={opt.name || "Option"} />
+                    <img src={getImageUrl(opt.image, url, PHOTO_SIZE.small)} alt={opt.name || "Option"} />
                   ) : (
                     <span className="option-photo-empty">{photoRequired ? "📷*" : "📷"}</span>
                   )}

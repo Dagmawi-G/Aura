@@ -3,7 +3,7 @@ import "./Analytics.css";
 import axios from "axios";
 import { toast } from "react-toastify";
 import RecentOrders from "./RecentOrders";
-import { getImageUrl } from "../../assets/assets";
+import { getImageUrl, PHOTO_SIZE } from "../../assets/assets";
 import { orderMoney, splitPart } from "../../utils/orderMoney";
 
 const Analytics = ({ url }) => {
@@ -567,7 +567,7 @@ const Analytics = ({ url }) => {
                       <div key={idx} className="top-product-row">
                         <div className="rank-badge">#{idx + 1}</div>
                         {prod.image ? (
-                          <img src={getImageUrl(prod.image, url)} alt={prod.name} className="prod-thumb" />
+                          <img src={getImageUrl(prod.image, url, PHOTO_SIZE.small)} alt={prod.name} className="prod-thumb" />
                         ) : (
                           <div className="prod-thumb-placeholder">☕</div>
                         )}
@@ -601,7 +601,7 @@ const Analytics = ({ url }) => {
                     <div key={idx} className="sticker-rank-card">
                       <div className="sticker-rank-num">#{idx + 1}</div>
                       {st.image ? (
-                        <img src={getImageUrl(st.image, url)} alt={st.name} className="sticker-thumb" />
+                        <img src={getImageUrl(st.image, url, PHOTO_SIZE.small)} alt={st.name} className="sticker-thumb" />
                       ) : (
                         <span className="sticker-thumb-emoji">🎨</span>
                       )}

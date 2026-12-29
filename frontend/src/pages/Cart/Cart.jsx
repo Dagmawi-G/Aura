@@ -1,6 +1,6 @@
 import React, { useContext } from "react";
 import "./Cart.css";
-import { StoreContext, getImageUrl } from "../../context/StoreContext";
+import { StoreContext, getImageUrl, PHOTO_SIZE } from "../../context/StoreContext";
 import { useNavigate, Link } from "react-router-dom";
 import { componentsOf, describeComponents, componentPhotos, chosenMugImage } from "../../utils/itemTypes";
 
@@ -152,7 +152,7 @@ const Cart = () => {
             >
               <div className="cart-item-media">
                 <img
-                  src={getImageUrl(item.image, url)}
+                  src={getImageUrl(item.image, url, PHOTO_SIZE.medium)}
                   alt={item.name}
                   className="cart-item-img"
                 />
@@ -186,7 +186,7 @@ const Cart = () => {
                   <div className="cart-custom-print">
                     <span className="print-label">📷 Photos:</span>
                     {componentPhotos(item).map((c) => (
-                      <img key={c.type} src={getImageUrl(c.uploadedImage, url)} alt={`Photo for ${c.type}`} className="cart-photo-thumb" />
+                      <img key={c.type} src={getImageUrl(c.uploadedImage, url, PHOTO_SIZE.small)} alt={`Photo for ${c.type}`} className="cart-photo-thumb" />
                     ))}
                   </div>
                 )}
@@ -195,7 +195,7 @@ const Cart = () => {
                 {chosenMugImage(item) && (
                   <div className="cart-custom-print">
                     <span className="print-label">☕ Your mug:</span>
-                    <img src={getImageUrl(chosenMugImage(item), url)} alt="The mug you chose" className="cart-photo-thumb" />
+                    <img src={getImageUrl(chosenMugImage(item), url, PHOTO_SIZE.small)} alt="The mug you chose" className="cart-photo-thumb" />
                   </div>
                 )}
 

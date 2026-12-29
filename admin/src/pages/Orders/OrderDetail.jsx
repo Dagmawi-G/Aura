@@ -8,7 +8,7 @@ import DeliveryRouteModal from "../../components/DeliveryRouteModal/DeliveryRout
 import { componentInfo } from "../../assets/itemTypes";
 import { resolveOrderCoordinates } from "../../utils/geocoding";
 import { getYangoUrl, openYangoApp } from "../../utils/yango";
-import { getImageUrl } from "../../assets/assets";
+import { getImageUrl, PHOTO_SIZE } from "../../assets/assets";
 import { getPlacedTime } from "../../utils/orderTime";
 
 export const getDeliveryCountdown = (deliveryDate, isUrgent) => {
@@ -118,6 +118,17 @@ const OrderDetail = ({ url }) => {
       });
     }
   }, [order]);
+
+  // The page shows a light copy of the payment screenshot; quietly load the original too, so it opens large at once
+  useEffect(() => {
+    if (!order?.paymentProof || navigator.connection?.saveData) return;
+    const timer = setTimeout(() => {
+      const photo = new Image();
+      photo.fetchPriority = "low"; // after the photos already on the page
+      photo.src = getImageUrl(order.paymentProof, url);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [order?.paymentProof, url]);
 
   const fetchOrder = async () => {
     try {
@@ -521,7 +532,7 @@ const OrderDetail = ({ url }) => {
               <div className="proof-thumbnail-wrap">
                 <span className="v-label">📸 Customer's Payment Screenshot:</span>
                 <img
-                  src={getImageUrl(order.paymentProof, url)}
+                  src={getImageUrl(order.paymentProof, url, PHOTO_SIZE.medium)}
                   alt="Transfer Proof Screenshot"
                   className="proof-thumbnail"
                   onClick={() => setSelectedProofImg(getImageUrl(order.paymentProof, url))}
@@ -645,7 +656,7 @@ const OrderDetail = ({ url }) => {
                           <div className="customer-photo-box">
                             <span className="custom-print-label">🖼️ Customer Photo:</span>
                             <a href={getImageUrl(comp.uploadedImage, url)} target="_blank" rel="noopener noreferrer">
-                              <img src={getImageUrl(comp.uploadedImage, url)} alt="Customer upload" className="customer-photo-thumb" />
+                              <img src={getImageUrl(comp.uploadedImage, url, PHOTO_SIZE.small)} alt="Customer upload" className="customer-photo-thumb" />
                             </a>
                             <div className="customer-photo-actions">
                               <a href={getImageUrl(comp.uploadedImage, url)} target="_blank" rel="noopener noreferrer">Open full size</a>
@@ -676,7 +687,7 @@ const OrderDetail = ({ url }) => {
                           <div className="custom-print-box option-print-box">
                             <span className="custom-print-label">{optionLabel[comp.selectedOption.kind] || "Option"}:</span>
                             {comp.selectedOption.image && (
-                              <img src={getImageUrl(comp.selectedOption.image, url)} alt={comp.selectedOption.name} className="option-print-thumb" />
+                              <img src={getImageUrl(comp.selectedOption.image, url, PHOTO_SIZE.small)} alt={comp.selectedOption.name} className="option-print-thumb" />
                             )}
                             <span className="custom-print-val">
                               {comp.selectedOption.name}
@@ -697,7 +708,7 @@ const OrderDetail = ({ url }) => {
                         {(comp.selectedExtras || []).map((extra) => (
                           <div key={extra.id} className="custom-print-box option-print-box">
                             <span className="custom-print-label">➕ Extra:</span>
-                            {extra.image && <img src={getImageUrl(extra.image, url)} alt={extra.name} className="option-print-thumb" />}
+                            {extra.image && <img src={getImageUrl(extra.image, url, PHOTO_SIZE.small)} alt={extra.name} className="option-print-thumb" />}
                             <span className="custom-print-val">
                               {extra.name}
                               {extra.extraPrice > 0 ? ` (+${extra.extraPrice} ${currency})` : ""}
@@ -751,7 +762,7 @@ const OrderDetail = ({ url }) => {
                           <span key={sidx} className="sticker-preview-chip">
                             {st.image && (
                               <img
-                                src={getImageUrl(st.image, url)}
+                                src={getImageUrl(st.image, url, PHOTO_SIZE.small)}
                                 alt={st.name}
                                 className="chip-sticker-icon"
                               />

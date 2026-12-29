@@ -82,10 +82,24 @@ export async function getRouteDetails(storeLat, storeLng, destLat, destLng) {
   };
 }
 
+// Widths photos are loaded at. The originals are about 2.4 MB each, so each place asks for a copy that fits it.
+// Few sizes on purpose: the same copy is then reused around the store instead of downloaded again.
+export const PHOTO_SIZE = {
+  small: 240, // thumbnails, stickers, small choices
+  medium: 600, // the chosen option's photo, option cards, the cart
+  card: 800, // package cards
+  large: 1400 // a photo opened large
+};
+
 // Helper to format image URL (supports Cloudinary absolute URLs and local relative files)
-export function getImageUrl(image, baseUrl) {
+// With a size (see PHOTO_SIZE), Cloudinary sends a lighter copy; without one, the original.
+export function getImageUrl(image, baseUrl, size) {
   if (!image) return "";
   if (typeof image === "string" && (image.startsWith("http://") || image.startsWith("https://"))) {
+    // SVG drawings are already light and sharp at any size
+    if (size && image.startsWith("https://res.cloudinary.com/") && !/\.svg$/i.test(image)) {
+      return image.replace(/\/image\/upload\/(?=v\d+\/)/, `/image/upload/f_auto,q_auto,c_limit,w_${size}/`);
+    }
     return image;
   }
   return `${baseUrl}/images/${image}`;

@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom";
-import { getImageUrl } from "../../context/StoreContext";
+import { getImageUrl, PHOTO_SIZE } from "../../context/StoreContext";
 import { componentInfo, formatInitials, swatchColor, MUG_NAME_FEE, mugNameFee } from "../../utils/itemTypes";
 
 /**
@@ -37,7 +37,7 @@ const OrderPreview = ({ item, giftPhotos = {}, freeDelivery = false, url, curren
 
         <div className="order-preview-body">
           <div className="order-preview-product">
-            <img src={getImageUrl(item.image, url)} alt={item.name} />
+            <img src={getImageUrl(item.image, url, PHOTO_SIZE.small)} alt={item.name} />
             <div>
               <strong>{item.name}</strong>
               <span>Quantity: {item.quantity}</span>
@@ -52,7 +52,7 @@ const OrderPreview = ({ item, giftPhotos = {}, freeDelivery = false, url, curren
             return (
               <div key={comp.type} className="order-preview-gift">
                 {photo ? (
-                  <img className="order-preview-gift-img" src={getImageUrl(photo, url)} alt={info.label} />
+                  <img className="order-preview-gift-img" src={getImageUrl(photo, url, PHOTO_SIZE.small)} alt={info.label} />
                 ) : (
                   <span className="order-preview-gift-icon">{info.icon}</span>
                 )}
@@ -75,7 +75,7 @@ const OrderPreview = ({ item, giftPhotos = {}, freeDelivery = false, url, curren
                         <span className="order-preview-stickers">
                           ✨ Stickers:
                           {stickers.map((s) => (
-                            <img key={s.name} src={getImageUrl(s.image, url)} alt={s.name} title={s.name} />
+                            <img key={s.name} src={getImageUrl(s.image, url, PHOTO_SIZE.small)} alt={s.name} title={s.name} />
                           ))}
                         </span>
                       ) : (

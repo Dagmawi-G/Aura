@@ -1,13 +1,13 @@
 import React, { useContext } from "react";
 import "./FoodItem.css";
-import { StoreContext } from "../../context/StoreContext";
+import { StoreContext, PHOTO_SIZE } from "../../context/StoreContext";
 import { componentsOf, componentInfo, isSoldOut } from "../../utils/itemTypes";
 
 const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
   const { url, getImageUrl } = useContext(StoreContext);
 
   const contents = componentsOf(product);
-  const imageSrc = getImageUrl ? getImageUrl(product.image, url) : (product.image?.startsWith("http") ? product.image : `${url}/images/${product.image}`);
+  const imageSrc = getImageUrl(product.image, url, PHOTO_SIZE.card);
 
   // A sold-out item is shown with a tag but cannot be opened or ordered
   const soldOut = isSoldOut(product); // marked by the admin, or a gift in the package ran out
@@ -22,11 +22,18 @@ const FoodItem = ({ product, currency = "ETB", onCustomize }) => {
         {/* No store pickup: delivery is free */}
         {product.noPickup && <span className="free-delivery-tag on-photo">🚚 Free Delivery</span>}
         <img
+          loading="lazy"
           src={imageSrc}
           alt={product.name}
           className="client-product-img"
           onError={(e) => {
-            e.target.src = "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60";
+            // First try the original photo, then a stand-in
+            const img = e.target;
+            const tries = Number(img.dataset.tries || 0);
+            const original = getImageUrl(product.image, url);
+            img.dataset.tries = tries + 1;
+            if (tries === 0 && original !== imageSrc) img.src = original;
+            else if (tries < 2) img.src = "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60";
           }}
         />
         <div className="customize-overlay">

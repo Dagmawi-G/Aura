@@ -1,6 +1,6 @@
 import React, { useContext, useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { StoreContext, getImageUrl } from "../../context/StoreContext";
+import { StoreContext, getImageUrl, PHOTO_SIZE } from "../../context/StoreContext";
 import { toast } from "react-toastify";
 import "./CartItemDetails.css";
 import { componentsOf, describeComponents, componentPhotos, chosenMugImage, cartItemUnitPrice, MUG_NAME_FEE } from "../../utils/itemTypes";
@@ -216,7 +216,7 @@ const CartItemDetails = () => {
           <div className="preview-sticky-card aura-glass">
             <div className="preview-media-box">
               <img
-                src={getImageUrl(item.image, url)}
+                src={getImageUrl(item.image, url, PHOTO_SIZE.card)}
                 alt={item.name}
                 className="preview-product-img"
               />
@@ -275,13 +275,13 @@ const CartItemDetails = () => {
                 {chosenMugImage(item) && (
                   <div className="personalisation-row">
                     <span className="personalisation-label">☕ Your mug</span>
-                    <img src={getImageUrl(chosenMugImage(item), url)} alt="The mug you chose" className="personalisation-photo" />
+                    <img src={getImageUrl(chosenMugImage(item), url, PHOTO_SIZE.small)} alt="The mug you chose" className="personalisation-photo" />
                   </div>
                 )}
                 {componentPhotos(item).map((c) => (
                   <div key={c.type} className="personalisation-row">
                     <span className="personalisation-label">📷 Photo ({c.type})</span>
-                    <img src={getImageUrl(c.uploadedImage, url)} alt="Your photo" className="personalisation-photo" />
+                    <img src={getImageUrl(c.uploadedImage, url, PHOTO_SIZE.small)} alt="Your photo" className="personalisation-photo" />
                   </div>
                 ))}
               </div>
@@ -403,7 +403,7 @@ const CartItemDetails = () => {
                       >
                         <div className="details-sticker-media">
                           <img
-                            src={getImageUrl(st.image, url)}
+                            src={getImageUrl(st.image, url, PHOTO_SIZE.small)}
                             alt={st.name}
                             className="details-sticker-img"
                           />

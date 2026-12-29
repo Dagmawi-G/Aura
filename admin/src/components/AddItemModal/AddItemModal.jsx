@@ -3,7 +3,7 @@ import ReactDOM from "react-dom";
 import "./AddItemModal.css";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { getImageUrl } from "../../assets/assets";
+import { getImageUrl, PHOTO_SIZE } from "../../assets/assets";
 import { COLOR_TYPES, componentInfo, componentsOf, giftChoices, hasOwnStock, sortComponents } from "../../assets/itemTypes";
 import OptionEditor from "./OptionEditor";
 import GiftKinds from "./GiftKinds";
@@ -243,7 +243,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
 
   // Existing image URL (Edit mode, no new file selected)
   const existingImageUrl = isEditMode && editItem?.image
-    ? getImageUrl(editItem.image, url)
+    ? getImageUrl(editItem.image, url, PHOTO_SIZE.card)
     : null;
 
   const displayPreview = imagePreview || existingImageUrl;
@@ -908,7 +908,7 @@ const AddItemModal = ({ isOpen, onClose, url, onItemAdded, editItem = null }) =>
                                 onClick={() => toggleSticker(sticker.name)}
                               >
                                 <img
-                                  src={getImageUrl(sticker.image, url)}
+                                  src={getImageUrl(sticker.image, url, PHOTO_SIZE.small)}
                                   alt={sticker.name}
                                   className="sticker-chip-img"
                                 />

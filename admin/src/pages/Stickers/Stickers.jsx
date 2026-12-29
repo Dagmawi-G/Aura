@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import "./Stickers.css";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { getImageUrl } from "../../assets/assets";
+import { getImageUrl, PHOTO_SIZE } from "../../assets/assets";
 import { prepareImage } from "../../utils/imageUpload";
 
 const Stickers = ({ url }) => {
@@ -212,7 +212,7 @@ const Stickers = ({ url }) => {
     setEditStickerType(st.stickerType || "Mix");
     setEditStockQuantity(st.stockQuantity !== undefined ? String(st.stockQuantity) : "50");
     setEditFile(null);
-    setEditPreview(getImageUrl(st.image, url));
+    setEditPreview(getImageUrl(st.image, url, PHOTO_SIZE.small));
   };
 
   const handleCloseEdit = () => {
@@ -489,7 +489,7 @@ const Stickers = ({ url }) => {
 
                         <div className="gallery-sticker-media">
                           <img
-                            src={getImageUrl(st.image, url)}
+                            src={getImageUrl(st.image, url, PHOTO_SIZE.small)}
                             alt={st.name}
                             className="gallery-sticker-img"
                           />

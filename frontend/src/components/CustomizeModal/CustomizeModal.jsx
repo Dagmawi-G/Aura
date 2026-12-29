@@ -1,7 +1,7 @@
 import React, { useState, useContext, useEffect, useRef } from "react";
 import ReactDOM from "react-dom";
 import "./CustomizeModal.css";
-import { StoreContext, getImageUrl } from "../../context/StoreContext";
+import { StoreContext, getImageUrl, PHOTO_SIZE } from "../../context/StoreContext";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import GiftComponentFields from "./GiftComponentFields";
@@ -146,6 +146,23 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
       }
       return next;
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, product]);
+
+  // Quietly load the photos of the other choices too, so tapping one shows it at once
+  useEffect(() => {
+    if (!isOpen || !product || navigator.connection?.saveData) return;
+    const timer = setTimeout(() => {
+      for (const comp of components) {
+        for (const opt of getComponentOptions(comp).options) {
+          if (!opt.image || isChoiceOut(opt)) continue;
+          const photo = new Image();
+          photo.fetchPriority = "low"; // after the photos already on the screen
+          photo.src = getImageUrl(opt.image, url, PHOTO_SIZE.medium);
+        }
+      }
+    }, 500);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, product]);
 
@@ -915,7 +932,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
                         >
                           <div className="cust-sticker-img-container">
                             <img
-                              src={getImageUrl(st.image, url)}
+                              src={getImageUrl(st.image, url, PHOTO_SIZE.small)}
                               alt={st.name}
                               className="cust-sticker-img"
                             />
@@ -978,7 +995,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
                   <div className="selected-stickers-names-chips">
                     {selectedStickers.map((s, idx) => (
                       <span key={idx} className="selected-sticker-name-chip">
-                        {s.image && <img src={getImageUrl(s.image, url)} alt="" className="chip-mini-img" />}
+                        {s.image && <img src={getImageUrl(s.image, url, PHOTO_SIZE.small)} alt="" className="chip-mini-img" />}
                         <span className="chip-name-label">{s.name}</span>
                         <button
                           type="button"
@@ -1036,7 +1053,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
             onClick={() => setZoomImage(previewOption?.image || product.image)}
             aria-label="See the photo larger"
           >
-            <img src={getImageUrl(previewOption?.image || product.image, url)} alt={product.name} />
+            <img src={getImageUrl(previewOption?.image || product.image, url, PHOTO_SIZE.small)} alt={product.name} />
           </button>
           <div className="header-text-block">
             <span className="cust-hero-kicker">{isPackage ? `🎁 Package · ${components.length} items` : "✨ Personalise your gift"}</span>
@@ -1110,7 +1127,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
               onClick={() => setZoomImage(previewOption?.image || product.image)}
               aria-label="See the photo larger"
             >
-              <img src={getImageUrl(previewOption?.image || product.image, url)} alt={product.name} />
+              <img src={getImageUrl(previewOption?.image || product.image, url, PHOTO_SIZE.small)} alt={product.name} />
             </button>
             <div className="compact-product-info">
               <h3>{product.name}</h3>
@@ -1209,7 +1226,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
                           onClick={() => setZoomImage(thumb)}
                           aria-label={`See the ${info.label} photo larger`}
                         >
-                          <img src={getImageUrl(thumb, url)} alt={info.label} />
+                          <img src={getImageUrl(thumb, url, PHOTO_SIZE.small)} alt={info.label} />
                         </button>
                       ) : (
                         <span className="gift-fold-thumb icon">{info.icon}</span>
@@ -1244,7 +1261,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
                           onClick={() => setZoomImage(thumb)}
                           aria-label={`See the ${info.label} photo larger`}
                         >
-                          <img src={getImageUrl(thumb, url)} alt={info.label} />
+                          <img src={getImageUrl(thumb, url, PHOTO_SIZE.small)} alt={info.label} />
                         </button>
                       ) : (
                         <span className="gift-fold-thumb icon">{info.icon}</span>
@@ -1330,7 +1347,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
                   return (
                     <div key={comp.type} className={`step-review-row ${message ? "missing" : ""}`}>
                       {thumb ? (
-                        <img className="gift-fold-thumb" src={getImageUrl(thumb, url)} alt={info.label} />
+                        <img className="gift-fold-thumb" src={getImageUrl(thumb, url, PHOTO_SIZE.small)} alt={info.label} />
                       ) : (
                         <span className="gift-fold-thumb icon">{info.icon}</span>
                       )}
@@ -1729,7 +1746,7 @@ const CustomizeModal = ({ product, isOpen, onClose, initialItem = null }) => {
         {/* A photo shown large after tapping a small one */}
         {zoomImage && (
           <div className="photo-zoom-overlay" onClick={() => setZoomImage("")}>
-            <img src={getImageUrl(zoomImage, url)} alt="" />
+            <img src={getImageUrl(zoomImage, url, PHOTO_SIZE.large)} alt="" />
             <button type="button" className="modal-close-btn" aria-label="Close photo">✕</button>
           </div>
         )}

@@ -3,7 +3,7 @@ import "./List.css";
 import axios from "axios";
 import { toast } from "react-toastify";
 import AddItemModal from "../../components/AddItemModal/AddItemModal";
-import { getImageUrl } from "../../assets/assets";
+import { getImageUrl, PHOTO_SIZE } from "../../assets/assets";
 import { componentsLabel, componentsOf, componentInfo, extraChoices, giftChoices, isSoldOut } from "../../assets/itemTypes";
 
 // The quantities of a package: one per choice (Mug 1, Mug 2...), or one for a gift without choices
@@ -388,11 +388,17 @@ const List = ({ url }) => {
                       #{actualIndex + 1} {isFirst ? "🔥 Trending #1" : ""}
                     </span>
                     <img
-                      src={getImageUrl(item.image, url)}
+                      src={getImageUrl(item.image, url, PHOTO_SIZE.card)}
                       alt={item.name}
                       className="product-img"
                       onError={(e) => {
-                        e.target.src = "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60";
+                        // First try the original photo, then a stand-in
+                        const img = e.target;
+                        const tries = Number(img.dataset.tries || 0);
+                        const original = getImageUrl(item.image, url);
+                        img.dataset.tries = tries + 1;
+                        if (tries === 0 && original !== getImageUrl(item.image, url, PHOTO_SIZE.card)) img.src = original;
+                        else if (tries < 2) img.src = "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&auto=format&fit=crop&q=60";
                       }}
                     />
                   </div>

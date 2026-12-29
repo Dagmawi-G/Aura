@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { getImageUrl } from "../../context/StoreContext";
+import { getImageUrl, PHOTO_SIZE } from "../../context/StoreContext";
 import { prepareImage, postUploadWithRetry, uploadErrorMessage } from "../../utils/imageUpload";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -79,7 +79,7 @@ const PhotoUpload = ({
       />
       {value ? (
         <div className="photo-upload-preview">
-          <img src={getImageUrl(value, url)} alt="Your photo" />
+          <img src={getImageUrl(value, url, PHOTO_SIZE.medium)} alt="Your photo" />
           <div className="photo-upload-actions">
             <button type="button" className="photo-btn" onClick={() => inputRef.current?.click()} disabled={uploading}>
               {uploading ? "Uploading…" : "Replace photo"}

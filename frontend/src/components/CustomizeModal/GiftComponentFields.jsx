@@ -1,6 +1,6 @@
 import React from "react";
 import PhotoUpload from "./PhotoUpload";
-import { getImageUrl } from "../../context/StoreContext";
+import { getImageUrl, PHOTO_SIZE } from "../../context/StoreContext";
 import { getComponentOptions, swatchColor, componentInfo, extraChoices, isChoiceOut } from "../../utils/itemTypes";
 import { cleanGiftText, countText, textRuleHint, textRuleOf } from "../../utils/giftText";
 
@@ -50,7 +50,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
           (in a package it is the small photo on the gift's title row instead) */}
       {!hidePhoto && comp.image && (type === "wineglass" || options.length === 0) && (
         <div className="cust-section-box gift-photo-preview">
-          <img src={getImageUrl(comp.image, url)} alt={componentInfo(comp).label} />
+          <img src={getImageUrl(comp.image, url, PHOTO_SIZE.medium)} alt={componentInfo(comp).label} />
         </div>
       )}
 
@@ -146,7 +146,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
               <>
                 {shown?.image && (
                   <div className="color-preview">
-                    <img src={getImageUrl(shown.image, url)} alt={shown.name} />
+                    <img src={getImageUrl(shown.image, url, PHOTO_SIZE.medium)} alt={shown.name} />
                     <span className="color-preview-name">
                       {selected ? selected.name : pickByPhoto ? `Tap a ${optionKind === "photo" ? "photo" : info.label.toLowerCase()} to choose` : "Tap a colour to choose"}
                     </span>
@@ -168,7 +168,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                         style={
                           pickByPhoto
                             ? opt.image
-                              ? { backgroundImage: `url(${getImageUrl(opt.image, url)})` }
+                              ? { backgroundImage: `url(${getImageUrl(opt.image, url, PHOTO_SIZE.small)})` }
                               : undefined
                             : { background: swatchColor(opt) }
                         }
@@ -213,7 +213,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                   }
                 >
                   {opt.image ? (
-                    <img src={getImageUrl(opt.image, url)} alt={opt.name} className="option-choice-img" />
+                    <img src={getImageUrl(opt.image, url, PHOTO_SIZE.medium)} alt={opt.name} className="option-choice-img" />
                   ) : (
                     <span className="option-choice-noimg">
                       {optionKind === "chocolate" ? "🍫" : optionKind === "wine" ? "🍷" : "🎨"}
@@ -278,7 +278,7 @@ const GiftComponentFields = ({ comp, value, onChange, url, currency, onUploading
                   onClick={() => toggleExtra(id)}
                 >
                   {opt.image ? (
-                    <img src={getImageUrl(opt.image, url)} alt={opt.name} className="option-choice-img" />
+                    <img src={getImageUrl(opt.image, url, PHOTO_SIZE.medium)} alt={opt.name} className="option-choice-img" />
                   ) : (
                     <span className="option-choice-noimg">➕</span>
                   )}
