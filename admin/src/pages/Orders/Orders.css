@@ -243,7 +243,7 @@
   content: "· ";
 }
 
-/* ── 2 Core Fields Grid (Name, Due Date) ── */
+/* ── Core Fields Grid (Name, Due Date, then the items across the full width) ── */
 .compact-card-content {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -287,6 +287,44 @@
 .compact-value.mugs-text {
   font-weight: 800;
   color: var(--primary);
+}
+
+.compact-info-box.items-box {
+  grid-column: 1 / -1;
+}
+
+.compact-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compact-items li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #26170d;
+}
+
+.compact-item-qty {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.compact-item-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .compact-due-pill {
@@ -467,6 +505,18 @@
     padding: 0.45rem 0.65rem;
   }
   .compact-value {
+    font-size: 0.86rem;
+  }
+  /* The items go under their label, one on each line */
+  .compact-info-box.items-box {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+  .compact-items {
+    flex-direction: column;
+  }
+  .compact-items li {
     font-size: 0.86rem;
   }
 }

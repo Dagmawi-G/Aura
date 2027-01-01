@@ -202,9 +202,16 @@ const Orders = ({ url }) => {
       return new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date);
     });
 
-  const getTotalMugs = (items) => {
-    if (!items || items.length === 0) return 0;
-    return items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  // What was ordered, for the card. The same item customized in different ways counts as one line
+  const getOrderedItems = (items) => {
+    const lines = new Map();
+    (items || []).forEach((item) => {
+      const key = `${item.foodId || ""}|${item.name}`;
+      const line = lines.get(key) || { key, name: item.name, quantity: 0 };
+      line.quantity += Number(item.quantity) || 1;
+      lines.set(key, line);
+    });
+    return [...lines.values()];
   };
 
   return (
@@ -259,6 +266,8 @@ const Orders = ({ url }) => {
           {filteredOrders.map((order) => {
             const countdown = getDeliveryCountdown(order.deliveryDate, order.isUrgent);
             const placed = getPlacedTime(order);
+            const orderedItems = getOrderedItems(order.items);
+            const totalItems = orderedItems.reduce((sum, item) => sum + item.quantity, 0);
             // Delivered orders look like completed ones (green card, no countdown)
             const isCompleted = order.status === "Completed" || order.status === "Delivered";
             const isCancelled = order.status === "Cancelled";
@@ -290,7 +299,7 @@ const Orders = ({ url }) => {
                   </div>
                 )}
 
-                {/* 3 Core Fields: Name, Due Date, Amount of Mugs */}
+                {/* Core Fields: Name, Due Date, Items Ordered */}
                 <div className="compact-card-content">
                   <div className="compact-info-box name-box">
                     <span className="compact-label">Order Buyer</span>
@@ -326,6 +335,22 @@ const Orders = ({ url }) => {
                       </span>
                     )}
                   </div>
+
+                  {orderedItems.length > 0 && (
+                    <div className="compact-info-box items-box">
+                      <span className="compact-label">
+                        Items Ordered{orderedItems.length > 1 && ` (${totalItems} in total)`}
+                      </span>
+                      <ul className="compact-items">
+                        {orderedItems.map((item) => (
+                          <li key={item.key}>
+                            <span className="compact-item-qty">{item.quantity}×</span>
+                            <span className="compact-item-name">{item.name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
 
                 {/* Completed orders: mark them delivered (asks once more, since it counts the full amount as paid) */}
